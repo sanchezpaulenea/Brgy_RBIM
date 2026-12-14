@@ -342,7 +342,9 @@ export function sourceOfIncomeSkipsWorkDetails(sourceOfIncomeId, options = []) {
 }
 
 export function lookupById(options, id) {
-    return options.find((option) => Number(option.id) === Number(id)) ?? null;
+    // A form that shows one section (e.g. Migration on the certificate page)
+    // passes only that section's lookups, so other lists may be missing.
+    return (options ?? []).find((option) => Number(option.id) === Number(id)) ?? null;
 }
 
 export function firstLookupId(options) {
