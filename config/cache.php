@@ -13,9 +13,15 @@ return [
     | framework. This connection is utilized if another isn't explicitly
     | specified when running a cache operation inside the application.
     |
+    | Concurrent-session locks use the file store (CACHE_STORE=file), not the
+    | database `cache` / `cache_locks` tables. If Laravel Cloud sets
+    | CACHE_STORE=database, fall back to file so those tables are not required.
+    |
     */
 
-    'default' => env('CACHE_STORE', 'file'),
+    'default' => env('CACHE_STORE') === 'database'
+        ? 'file'
+        : env('CACHE_STORE', 'file'),
 
     /*
     |--------------------------------------------------------------------------

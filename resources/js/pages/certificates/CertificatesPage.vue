@@ -80,8 +80,14 @@
                     </div>
                     <p v-if="searchError" class="rbim-error">{{ searchError }}</p>
                 </div>
+                <p v-if="candidateLabel && !searched && candidateRows.length && !searching" class="text-sm text-slate-600">
+                    Flagged candidates ({{ candidateLabel }}) are listed first. Search to find anyone else.
+                </p>
+                <p v-if="candidateLabel && !searched && !candidateRows.length && !searching" class="text-sm text-slate-600">
+                    No residents are flagged ({{ candidateLabel }}) right now. Search to find the requester.
+                </p>
                 <p v-if="searching" class="text-sm text-slate-500">Searching residents...</p>
-                <ul v-else class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                <ul v-else-if="searched || matches.length" class="divide-y divide-slate-100 rounded-lg border border-slate-200">
                     <li v-if="searched && !matches.length" class="px-4 py-6 text-center text-sm text-slate-500">
                         No residents match that name.
                     </li>
@@ -93,11 +99,22 @@
                         @click="selectResident(resident)"
                     >
                         <div>
-                            <p class="text-sm font-medium text-slate-900">{{ resident.name }}</p>
+                            <p class="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
+                                {{ resident.name }}
+                                <span
+                                    v-if="resident.candidate"
+                                    class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200"
+                                >
+                                    {{ resident.candidate }}
+                                </span>
+                            </p>
                             <p v-if="resident.warnings?.length" class="mt-1 text-xs text-amber-700">
                                 {{ resident.warnings.join(' ') }}
                             </p>
                             <p v-if="!resident.eligible" class="mt-1 text-xs text-red-700">{{ resident.reason }}</p>
+                            <p v-else-if="residentNeeds(resident).length" class="mt-1 text-xs text-slate-600">
+                                {{ residentNeeds(resident).join(' · ') }}
+                            </p>
                         </div>
                         <button
                             type="button"
@@ -109,6 +126,20 @@
                         </button>
                     </li>
                 </ul>
+                <CertificateDemographicsForm
+                    v-if="selectedResident && pendingRecord === 'demographics'"
+                    :key="`${selectedResident.resident_id}-demographics`"
+                    :resident-id="selectedResident.resident_id"
+                    @saved="onRecordSaved"
+                />
+                <CertificateRecordForm
+                    v-else-if="selectedResident && pendingRecord"
+                    :key="`${selectedResident.resident_id}-${pendingRecord}`"
+                    :resident-id="selectedResident.resident_id"
+                    :section="pendingRecord"
+                    @saved="onRecordSaved"
+                />
+                <p v-if="recordNotice" class="text-sm text-emerald-700">{{ recordNotice }}</p>
             </section>
 
             <section v-else-if="step === 3" class="rbim-card space-y-3 p-5">
@@ -239,21 +270,30 @@
 
                         <div class="rounded-lg border border-slate-200 p-4">
                             <label class="flex items-center gap-2 text-sm text-slate-800">
-                                <input v-model="representativeRequested" type="checkbox">
+                                <input v-model="representativeRequested" type="checkbox" :disabled="requiresRepresentative">
                                 Request made by a representative
                             </label>
                             <p v-if="selectedType?.kind === 'death'" class="rbim-hint mt-2">
                                 A death certificate is requested by a representative.
                             </p>
+                            <p v-else-if="requiresRepresentative" class="rbim-hint mt-2">
+                                The resident is under 18, so this certificate must be requested by a representative.
+                            </p>
                             <div v-if="representativeRequested" class="mt-4 grid gap-4 md:grid-cols-2">
-                                <div>
-                                    <label for="representative-name" class="rbim-label">
-                                        Representative Name<span class="rbim-required" aria-hidden="true">*</span>
-                                    </label>
-                                    <input id="representative-name" v-model="representativeName" type="text" maxlength="100" class="rbim-input py-2">
-                                    <p v-if="personTextError(representativeName, 'Representative name', 100)" class="rbim-error">
-                                        {{ personTextError(representativeName, 'Representative name', 100) }}
-                                    </p>
+                                <div class="md:col-span-2">
+                                    <RelatedResidentPicker
+                                        dense
+                                        v-model="representativeResidentId"
+                                        :resident-id="selectedResident.resident_id"
+                                        label="Representative"
+                                        require-verified
+                                        input-id="representative-resident"
+                                        :min-age="18"
+                                        hint="Only verified members of the requester's household or clan aged 18 or older can be picked. Their registered name is printed."
+                                        :error="representativeResidentId ? '' : 'Pick the representative from the household or clan members.'"
+                                        required
+                                        @select="onRepresentativeSelected"
+                                    />
                                 </div>
                                 <div>
                                     <label for="representative-relationship" class="rbim-label">
@@ -281,6 +321,53 @@
                             </div>
                         </div>
 
+                        <div v-if="requiresVerifier" class="space-y-4 rounded-lg border border-slate-200 p-4">
+                            <div>
+                                <h3 class="text-sm font-semibold text-slate-900">Transient Resident Verifier</h3>
+                                <p class="rbim-hint">
+                                    The resident is a transient. A household or clan member must present their ID and a duly signed letter stating that the resident lives in that household.
+                                </p>
+                            </div>
+                            <RelatedResidentPicker
+                                dense
+                                v-model="verifierResidentId"
+                                :resident-id="selectedResident.resident_id"
+                                label="Verifier"
+                                input-id="verifier-resident"
+                                :min-age="18"
+                                require-verified
+                                hint="Household members are listed first, then clan members. The verifier must be 18 or older and a verified resident."
+                                :error="verifierResidentId ? '' : 'Pick the verifier from the household or clan members.'"
+                                required
+                            />
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <div>
+                                    <label for="verifier-id-type" class="rbim-label">
+                                        Verifier ID Type<span class="rbim-required" aria-hidden="true">*</span>
+                                    </label>
+                                    <input id="verifier-id-type" v-model="verifierIdType" type="text" maxlength="45" list="verifier-id-types" class="rbim-input py-2" placeholder="PhilSys National ID">
+                                    <datalist id="verifier-id-types">
+                                        <option v-for="option in idTypeOptions" :key="option" :value="option" />
+                                    </datalist>
+                                    <p v-if="verifierIdTypeError" class="rbim-error">{{ verifierIdTypeError }}</p>
+                                </div>
+                                <div>
+                                    <label for="verifier-id-number" class="rbim-label">
+                                        Verifier ID Number<span class="rbim-required" aria-hidden="true">*</span>
+                                    </label>
+                                    <input id="verifier-id-number" v-model="verifierIdNumber" type="text" maxlength="45" class="rbim-input py-2">
+                                    <p v-if="verifierIdNumberError" class="rbim-error">{{ verifierIdNumberError }}</p>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="flex items-center gap-2 text-sm text-slate-800">
+                                    <input v-model="verifierLetterPresented" type="checkbox">
+                                    A copy of the verifier's ID and a duly signed letter were presented
+                                </label>
+                                <p v-if="!verifierLetterPresented" class="rbim-error">Confirm that the signed letter was presented.</p>
+                            </div>
+                        </div>
+
                         <div v-if="selectedType?.kind === 'death'" class="grid gap-4 md:grid-cols-2">
                             <div>
                                 <BirthDateField
@@ -302,13 +389,65 @@
                             </div>
                         </div>
 
-                        <div v-if="selectedType?.kind === 'low_income_amount'">
-                            <label for="stated-income" class="rbim-label">
-                                Annual Income Threshold<span class="rbim-required" aria-hidden="true">*</span>
-                            </label>
-                            <input id="stated-income" v-model="statedIncomeAmount" type="text" inputmode="decimal" class="rbim-input py-2 md:max-w-xs" placeholder="0.00">
-                            <p class="rbim-hint">Printed in words and in figures as the regional annual threshold.</p>
-                            <p v-if="incomeError" class="rbim-error">{{ incomeError }}</p>
+                        <div v-if="isLowIncomeKind" class="space-y-4 rounded-lg border border-slate-200 p-4">
+                            <div>
+                                <p class="rbim-label">Dependents</p>
+                                <p class="rbim-hint">
+                                    Who depends on the applicant's income? Choose a household member, or type the name of someone who is not a household member or resident.
+                                    Leave empty if the applicant has no dependents.
+                                </p>
+                                <div v-for="(dependent, index) in dependents" :key="index" class="mt-2 grid gap-3 md:grid-cols-[1fr_auto]">
+                                    <HouseholdChildCombobox
+                                        :model-value="dependent.dependent_name"
+                                        :options="householdMembers"
+                                        :input-id="`dependent-name-${index}`"
+                                        placeholder="Search a household member or type a name"
+                                        empty-text="No other members in this household. The name you type will be used."
+                                        no-match-text="Not a household member. The name you type will be used."
+                                        @update:model-value="(name) => onDependentNameInput(index, name)"
+                                        @select="(option) => onDependentSelected(index, option)"
+                                    />
+                                    <button type="button" class="rbim-btn-outline" @click="removeDependent(index)">Remove</button>
+                                </div>
+                                <button type="button" class="rbim-btn-outline mt-3" :disabled="dependents.length >= 20" @click="addDependent">
+                                    Add Dependent
+                                </button>
+                                <p v-if="dependentsError" class="rbim-error">{{ dependentsError }}</p>
+                            </div>
+
+                            <div v-if="lowIncomeResult" class="rounded-lg bg-slate-50 p-4 text-sm">
+                                <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div>
+                                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monthly Income</dt>
+                                        <dd class="mt-1 text-slate-900">PHP {{ pesos(lowIncomeResult.monthly_income) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Annual Income</dt>
+                                        <dd class="mt-1 text-slate-900">PHP {{ pesos(lowIncomeResult.annual_income) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Family Size</dt>
+                                        <dd class="mt-1 text-slate-900">{{ lowIncomeResult.family_size }} (applicant + {{ lowIncomeResult.dependents }})</dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Annual Threshold</dt>
+                                        <dd class="mt-1 text-slate-900">PHP {{ pesos(lowIncomeResult.family_threshold) }}</dd>
+                                    </div>
+                                </dl>
+                                <p class="rbim-hint mt-3">
+                                    Monthly income from the Economic record × 12. Threshold: PHP {{ pesos(lowIncomeResult.settings_threshold) }} for a family of
+                                    {{ lowIncomeResult.settings_family_size }} (Settings) ÷ {{ lowIncomeResult.settings_family_size }} × {{ lowIncomeResult.family_size }}.
+                                    <template v-if="selectedType?.kind === 'low_income_amount'">The threshold is printed on the certificate.</template>
+                                </p>
+                                <p
+                                    class="mt-3 font-medium"
+                                    :class="lowIncomeResult.within_bracket ? 'text-emerald-700' : 'text-amber-800'"
+                                >
+                                    {{ lowIncomeResult.within_bracket
+                                        ? 'Within the low income bracket: the annual income is below the threshold.'
+                                        : 'Not within the low income bracket: the annual income is at or above the threshold.' }}
+                                </p>
+                            </div>
                         </div>
 
                         <div v-if="selectedType?.kind === 'low_income'" class="grid gap-4 md:grid-cols-2">
@@ -316,7 +455,8 @@
                                 <label for="resident-since" class="rbim-label">
                                     Resident Since<span class="rbim-required" aria-hidden="true">*</span>
                                 </label>
-                                <input id="resident-since" v-model="residentSinceYear" type="text" inputmode="numeric" maxlength="4" class="rbim-input py-2" placeholder="1998">
+                                <input id="resident-since" v-model="residentSinceYear" type="text" inputmode="numeric" maxlength="4" class="rbim-input py-2 bg-slate-50" placeholder="1998" readonly>
+                                <p class="rbim-hint">Year of transfer into the barangay, from the Migration record.</p>
                                 <p v-if="sinceYearError" class="rbim-error">{{ sinceYearError }}</p>
                             </div>
                             <div>
@@ -346,6 +486,17 @@
                                 <p v-if="personTextError(soloParentCircumstance, 'Solo parent circumstance', 120)" class="rbim-error">
                                     {{ personTextError(soloParentCircumstance, 'Solo parent circumstance', 120) }}
                                 </p>
+                            </div>
+                            <div>
+                                <SupportingDocumentField
+                                    v-model="soloParentDocumentId"
+                                    v-model:document-label="soloParentDocumentLabel"
+                                    input-id="solo-parent-supporting-document"
+                                    placeholder="Search a document, for example Death Certificate of Spouse"
+                                    hint="The document presented to prove the solo parent circumstance. If it is not listed, choose Add to save it."
+                                    :error="soloParentDocumentError"
+                                    required
+                                />
                             </div>
                             <div>
                                 <p class="rbim-label">Children under custody<span class="rbim-required" aria-hidden="true">*</span></p>
@@ -445,13 +596,21 @@
                     type="button"
                     class="rbim-btn"
                     :disabled="generateDisabled"
-                    @click="generate"
+                    @click="requestGenerate"
                 >
                     {{ generating ? 'Generating...' : 'Generate PDF' }}
                 </button>
             </div>
         </div>
 
+        <ConfirmDialog
+            :open="incomeConfirmOpen"
+            title="Income Above the Threshold"
+            :message="incomeConfirmMessage"
+            confirm-label="Generate Anyway"
+            @confirm="confirmIncomeGenerate"
+            @cancel="incomeConfirmOpen = false"
+        />
         <ConfirmDialog
             :open="confirmRefreshOpen"
             title="Issue Another Certificate?"
@@ -467,21 +626,27 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import CertificatePreview from '@/components/CertificatePreview.vue';
+import CertificateDemographicsForm from '@/components/CertificateDemographicsForm.vue';
+import CertificateRecordForm from '@/components/CertificateRecordForm.vue';
+import RelatedResidentPicker from '@/components/RelatedResidentPicker.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import BirthDateField from '@/components/BirthDateField.vue';
 import HouseholdChildCombobox from '@/components/HouseholdChildCombobox.vue';
+import SupportingDocumentField from '@/components/SupportingDocumentField.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import ProcessSteps from '@/components/ProcessSteps.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useSectionTabs } from '@/composables/useSectionTabs';
 import {
     certificateErrorMessage,
+    fetchCertificateEligibility,
     fetchCertificateHistory,
     fetchCertificateTypes,
     fetchSignatureBlob,
     issueCertificate,
     previewCertificate,
     searchCertificateResidents,
+    fetchCertificateCandidates,
     updateCertificate,
 } from '@/services/certificateService';
 import { formatDateTime } from '@/utils/format';
@@ -497,6 +662,7 @@ const stepLabels = [
 const { hasPermission } = useAuth();
 const { certificateTabs } = useSectionTabs();
 const confirmRefreshOpen = ref(false);
+const incomeConfirmOpen = ref(false);
 const canEdit = computed(() => hasPermission('certificate.edit'));
 const canCreate = computed(() => hasPermission('certificate.create'));
 
@@ -530,12 +696,35 @@ const representativeRequested = ref(false);
 const representativeName = ref('');
 const representativeRelationship = ref('');
 const representativePronouns = ref('');
+const representativeResidentId = ref(null);
+const verifierResidentId = ref(null);
+const verifierIdType = ref('');
+const verifierIdNumber = ref('');
+const verifierLetterPresented = ref(false);
+const recordNotice = ref('');
+const idTypeOptions = [
+    'PhilSys National ID',
+    "Driver's License",
+    'Passport',
+    'UMID',
+    'SSS ID',
+    'PRC ID',
+    'Postal ID',
+    "Voter's ID",
+    'Senior Citizen ID',
+    'PWD ID',
+    'School ID',
+    'Barangay ID',
+];
 const dateOfDeath = ref('');
 const placeOfDeath = ref('');
 const causeOfDeath = ref('');
 const ethnicGroup = ref('');
-const statedIncomeAmount = ref('');
 const residentSinceYear = ref('');
+const dependents = ref([{ dependent_name: '', resident_id: null }]);
+const householdMembers = ref([]);
+const soloParentDocumentId = ref(null);
+const soloParentDocumentLabel = ref('');
 const statedCivilStatus = ref('');
 const soloParentCircumstance = ref('');
 const children = ref([{ child_name: '', date_of_birth: '' }]);
@@ -558,6 +747,45 @@ const historyRows = computed(() => historyPayload.value?.certificates?.data ?? [
 const historyMeta = computed(() => historyPayload.value?.certificates ?? { current_page: 1, last_page: 1 });
 const counts = computed(() => historyPayload.value?.counts_by_type ?? []);
 const previewWarnings = computed(() => preview.value?.warnings ?? []);
+const pendingRecord = computed(() => selectedResident.value?.missing_records?.[0] ?? null);
+const requiresRepresentative = computed(() => Boolean(preview.value?.requires_representative ?? selectedResident.value?.requires_representative));
+const requiresVerifier = computed(() => Boolean(preview.value?.requires_verifier ?? selectedResident.value?.requires_verifier));
+
+const verifierIdTypeError = computed(() => {
+    const text = verifierIdType.value.trim();
+
+    if (!text) {
+        return 'Verifier ID type is required.';
+    }
+
+    return /\p{L}/u.test(text) ? '' : 'Verifier ID type must contain at least one letter.';
+});
+
+const verifierIdNumberError = computed(() => {
+    const text = verifierIdNumber.value.trim();
+
+    if (!text) {
+        return 'Verifier ID number is required.';
+    }
+
+    return /^[A-Za-z0-9][A-Za-z0-9\s\-/.]*$/.test(text)
+        ? ''
+        : 'Verifier ID number may contain only letters, digits, spaces, hyphens, slashes, and periods.';
+});
+
+const verifierError = computed(() => {
+    if (!requiresVerifier.value) {
+        return '';
+    }
+
+    if (!verifierResidentId.value) {
+        return 'Pick a verifier.';
+    }
+
+    return verifierIdTypeError.value
+        || verifierIdNumberError.value
+        || (verifierLetterPresented.value ? '' : 'Confirm that the signed letter was presented.');
+});
 
 const purposeError = computed(() => purposeValidationError(purpose.value));
 
@@ -608,19 +836,81 @@ const dateOfDeathError = computed(() => {
     return '';
 });
 
-const incomeError = computed(() => {
-    if (selectedType.value?.kind !== 'low_income_amount') {
+const isLowIncomeKind = computed(() => ['low_income', 'low_income_amount'].includes(selectedType.value?.kind));
+
+const filledDependents = computed(() => dependents.value
+    .map((row) => ({ dependent_name: String(row.dependent_name ?? '').trim(), resident_id: row.resident_id || null }))
+    .filter((row) => row.dependent_name || row.resident_id));
+
+const dependentsError = computed(() => {
+    if (!isLowIncomeKind.value) {
         return '';
     }
 
-    const text = String(statedIncomeAmount.value ?? '').trim();
+    const seen = new Set();
 
-    if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) <= 0) {
-        return 'The annual income threshold must be a number greater than zero, with at most 2 decimal places.';
+    for (const row of filledDependents.value) {
+        if (!row.resident_id) {
+            const nameError = personTextError(row.dependent_name, 'Dependent name', 100);
+
+            if (nameError) {
+                return nameError;
+            }
+        }
+
+        const key = row.resident_id ? `id:${row.resident_id}` : `name:${row.dependent_name.toLowerCase()}`;
+
+        if (seen.has(key)) {
+            return 'Each dependent can only be listed once.';
+        }
+
+        seen.add(key);
     }
 
     return '';
 });
+
+/**
+ * Same formula as the server: monthly income × 12 against the Settings
+ * threshold scaled to the family size (applicant + dependents).
+ */
+const lowIncomeResult = computed(() => {
+    if (!isLowIncomeKind.value) {
+        return null;
+    }
+
+    const base = preview.value?.income_assessment;
+    const settings = selectedType.value?.low_income_settings;
+    const settingsThreshold = Number(base?.settings_threshold ?? settings?.annual_threshold ?? 0);
+    const settingsSize = Math.max(1, Number(base?.settings_family_size ?? settings?.family_size ?? 1));
+
+    if (!base || !settingsThreshold) {
+        return null;
+    }
+
+    const monthly = Number(base.monthly_income ?? 0);
+    const annual = Math.round(monthly * 12 * 100) / 100;
+    const count = filledDependents.value.length;
+    const familySize = 1 + count;
+    const familyThreshold = Math.round((settingsThreshold * familySize / settingsSize) * 100) / 100;
+
+    return {
+        monthly_income: monthly,
+        annual_income: annual,
+        dependents: count,
+        family_size: familySize,
+        settings_threshold: settingsThreshold,
+        settings_family_size: settingsSize,
+        family_threshold: familyThreshold,
+        within_bracket: annual < familyThreshold,
+    };
+});
+
+const soloParentDocumentError = computed(() => (
+    selectedType.value?.kind === 'solo_parent' && !soloParentDocumentId.value
+        ? 'Select the supporting document presented for the solo parent.'
+        : ''
+));
 
 const sinceYearError = computed(() => {
     if (selectedType.value?.kind !== 'low_income') {
@@ -684,6 +974,7 @@ const soloParentError = computed(() => {
     }
 
     return personTextError(soloParentCircumstance.value, 'Solo parent circumstance', 120)
+        || soloParentDocumentError.value
         || childrenError.value
         || officialNameError(presidentName.value, 'Register an active President of Solo Parent in Barangay Personnel.')
         || addressError(presidentAddress.value, 'Solo Parent President address')
@@ -706,7 +997,7 @@ const canContinue = computed(() => {
     }
 
     if (step.value === 2) {
-        return selectedResident.value !== null;
+        return selectedResident.value !== null && !pendingRecord.value;
     }
 
     if (step.value === 3) {
@@ -739,9 +1030,10 @@ const generateReason = computed(() => {
         || overrideError(edits.address, 'Address')
         || overrideError(edits.requested_by, 'Requester')
         || representativeError()
+        || verifierError.value
         || dateOfDeathError.value
         || deathDetailError.value
-        || incomeError.value
+        || dependentsError.value
         || sinceYearError.value
         || civilStatusError.value
         || soloParentError.value
@@ -852,6 +1144,47 @@ function onChildSelected(index, option) {
     child.resident_id = option.resident_id ?? null;
 }
 
+function onDependentNameInput(index, name) {
+    const row = dependents.value[index];
+
+    if (!row) {
+        return;
+    }
+
+    row.dependent_name = name;
+
+    if (row.resident_id && householdMembers.value.every((option) => option.name !== name)) {
+        row.resident_id = null;
+    }
+}
+
+function onDependentSelected(index, option) {
+    const row = dependents.value[index];
+
+    if (!row || !option) {
+        return;
+    }
+
+    row.dependent_name = option.name ?? '';
+    row.resident_id = option.resident_id ?? null;
+}
+
+function addDependent() {
+    if (dependents.value.length < 20) {
+        dependents.value.push({ dependent_name: '', resident_id: null });
+    }
+}
+
+function removeDependent(index) {
+    if (dependents.value.length === 1) {
+        dependents.value[0] = { dependent_name: '', resident_id: null };
+
+        return;
+    }
+
+    dependents.value.splice(index, 1);
+}
+
 function addChild() {
     if (children.value.length >= 10) {
         return;
@@ -872,7 +1205,17 @@ function removeChild(index) {
 
 function representativeError() {
     if (!representativeRequested.value) {
-        return '';
+        if (!requiresRepresentative.value) {
+            return '';
+        }
+
+        return selectedType.value?.kind === 'death'
+            ? 'A death certificate must be requested by a representative.'
+            : 'A representative is required for a resident under 18.';
+    }
+
+    if (!representativeResidentId.value) {
+        return 'Pick the representative from the household or clan members.';
     }
 
     return personTextError(representativeName.value, 'Representative name', 100)
@@ -896,6 +1239,67 @@ function overrideError(value, label) {
     }
 
     return '';
+}
+
+function residentNeeds(resident) {
+    const labels = {
+        demographics: 'Needs date of birth and nationality',
+        migration: 'Needs Migration record',
+        economic: 'Needs Economic record',
+    };
+    const needs = (resident.missing_records ?? []).map((section) => labels[section] ?? section);
+
+    if (resident.requires_verifier) {
+        needs.push('Transient: needs a household or clan verifier');
+    }
+
+    // Death certificates always need a representative, whatever the age.
+    if (resident.requires_representative) {
+        needs.push(selectedType.value?.kind === 'death' || !resident.is_minor
+            ? 'Needs a representative'
+            : 'Under 18: needs a representative');
+    }
+
+    return needs;
+}
+
+function onRepresentativeSelected(row) {
+    representativeName.value = row?.name ?? '';
+
+    if (row?.pronouns) {
+        representativePronouns.value = row.pronouns;
+    }
+}
+
+async function onRecordSaved(section) {
+    const id = selectedResident.value?.resident_id;
+    const label = { demographics: 'Demographics', migration: 'Migration' }[section] ?? 'Economic';
+
+    recordNotice.value = '';
+    let refreshed = null;
+
+    try {
+        refreshed = await fetchCertificateEligibility(id, selectedType.value?.type_of_certificate_id);
+    } catch (err) {
+        pageError.value = await certificateErrorMessage(err, 'Unable to refresh the resident.');
+
+        return;
+    }
+
+    if (refreshed) {
+        matches.value = matches.value.map((row) => (row.resident_id === id ? refreshed : row));
+    }
+
+    if (!refreshed || !refreshed.eligible) {
+        selectedResident.value = null;
+        pageError.value = refreshed?.reason ?? `${label} record saved, but the resident could not be reloaded.`;
+
+        return;
+    }
+
+    selectedResident.value = refreshed;
+    residentSinceYear.value = refreshed.resident_since_year ? String(refreshed.resident_since_year) : residentSinceYear.value;
+    recordNotice.value = `${label} record saved.`;
 }
 
 function requestedBy(row) {
@@ -931,16 +1335,26 @@ function resetAfterType() {
 }
 
 function clearIssuanceFields() {
-    representativeRequested.value = selectedType.value?.kind === 'death';
+    representativeRequested.value = selectedType.value?.kind === 'death' || Boolean(selectedResident.value?.requires_representative);
     representativeName.value = '';
     representativeRelationship.value = '';
     representativePronouns.value = '';
+    representativeResidentId.value = null;
+    verifierResidentId.value = null;
+    verifierIdType.value = '';
+    verifierIdNumber.value = '';
+    verifierLetterPresented.value = false;
+    recordNotice.value = '';
     dateOfDeath.value = '';
     placeOfDeath.value = '';
     causeOfDeath.value = '';
     ethnicGroup.value = '';
-    statedIncomeAmount.value = '';
-    residentSinceYear.value = '';
+    // Residency comes from the Migration record.
+    residentSinceYear.value = selectedResident.value?.resident_since_year ? String(selectedResident.value.resident_since_year) : '';
+    dependents.value = [{ dependent_name: '', resident_id: null }];
+    householdMembers.value = [];
+    soloParentDocumentId.value = null;
+    soloParentDocumentLabel.value = '';
     statedCivilStatus.value = '';
     soloParentCircumstance.value = '';
     children.value = [{ child_name: '', date_of_birth: '', resident_id: null }];
@@ -970,12 +1384,43 @@ function selectType(type) {
 
     selectedType.value = type;
     resetAfterType();
+    loadCandidates();
+}
+
+const candidateRows = ref([]);
+const candidateLabel = ref('');
+
+async function loadCandidates() {
+    const type = selectedType.value;
+    candidateRows.value = [];
+    candidateLabel.value = '';
+
+    if (!type?.has_candidates) {
+        return;
+    }
+
+    try {
+        const data = await fetchCertificateCandidates(type.type_of_certificate_id);
+
+        if (selectedType.value?.type_of_certificate_id !== type.type_of_certificate_id) {
+            return;
+        }
+
+        candidateRows.value = data.residents ?? [];
+        candidateLabel.value = data.label ?? '';
+
+        if (!searched.value && !search.value.trim()) {
+            matches.value = candidateRows.value;
+        }
+    } catch {
+        candidateRows.value = [];
+    }
 }
 
 function clearResidentSearch() {
     search.value = '';
     searchError.value = '';
-    matches.value = [];
+    matches.value = candidateRows.value;
     searched.value = false;
     selectedResident.value = null;
     purpose.value = '';
@@ -1111,6 +1556,10 @@ async function loadPreview(useOverrides) {
         const data = await previewCertificate(payload);
         preview.value = data;
 
+        if (data.resident_since_year) {
+            residentSinceYear.value = String(data.resident_since_year);
+        }
+
         if (!editsReady.value) {
             edits.resident_name = data.document?.fields?.resident_name ?? '';
             edits.address = data.document?.fields?.address ?? '';
@@ -1128,6 +1577,12 @@ async function loadPreview(useOverrides) {
                 if (!soloParentCircumstance.value && data.document?.suggestions?.solo_parent_circumstance) {
                     soloParentCircumstance.value = data.document.suggestions.solo_parent_circumstance;
                 }
+            }
+
+            if (isLowIncomeKind.value) {
+                householdMembers.value = Array.isArray(data.document?.suggestions?.household_members)
+                    ? data.document.suggestions.household_members
+                    : [];
             }
 
             if (selectedType.value?.kind === 'solo_parent') {
@@ -1230,6 +1685,36 @@ async function generate() {
     }
 }
 
+const pesos = (value) => Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const incomeConfirmMessage = computed(() => {
+    const row = lowIncomeResult.value;
+
+    if (!row) {
+        return '';
+    }
+
+    return `The applicant's annual income is PHP ${pesos(row.annual_income)} `
+        + `(PHP ${pesos(row.monthly_income)} a month × 12), which is not below the low income threshold of `
+        + `PHP ${pesos(row.family_threshold)} for a family of ${row.family_size}. `
+        + 'The applicant is not within the low income bracket. Generate the certificate anyway?';
+});
+
+function requestGenerate() {
+    if (isLowIncomeKind.value && lowIncomeResult.value && !lowIncomeResult.value.within_bracket) {
+        incomeConfirmOpen.value = true;
+
+        return;
+    }
+
+    generate();
+}
+
+function confirmIncomeGenerate() {
+    incomeConfirmOpen.value = false;
+    generate();
+}
+
 function issueAnother() {
     selectedType.value = null;
     resetAfterType();
@@ -1255,14 +1740,19 @@ function certificatePayload() {
         representative_name: representativeRequested.value ? representativeName.value.trim() : null,
         representative_relationship: representativeRequested.value ? representativeRelationship.value.trim() : null,
         representative_pronouns: representativeRequested.value ? representativePronouns.value : null,
+        representative_resident_id: representativeRequested.value ? representativeResidentId.value : null,
+        verifier_resident_id: requiresVerifier.value ? verifierResidentId.value : null,
+        verifier_id_type: requiresVerifier.value ? verifierIdType.value.trim() : null,
+        verifier_id_number: requiresVerifier.value ? verifierIdNumber.value.trim() : null,
+        verifier_letter_presented: requiresVerifier.value ? verifierLetterPresented.value : false,
         date_of_death: selectedType.value?.kind === 'death' ? dateOfDeath.value : null,
         place_of_death: selectedType.value?.kind === 'death' ? placeOfDeath.value.trim() : null,
         cause_of_death: selectedType.value?.kind === 'death' ? causeOfDeath.value.trim() : null,
         ethnic_group: selectedType.value?.kind === 'death' ? ethnicGroup.value.trim() : null,
         include_income_amount: selectedType.value?.kind === 'low_income_amount',
-        stated_income_amount: selectedType.value?.kind === 'low_income_amount'
-            ? statedIncomeAmount.value.trim()
-            : null,
+        stated_income_amount: null,
+        dependents: isLowIncomeKind.value ? filledDependents.value : null,
+        solo_parent_supporting_document_id: selectedType.value?.kind === 'solo_parent' ? soloParentDocumentId.value : null,
         resident_since_year: selectedType.value?.kind === 'low_income'
             ? residentSinceYear.value.trim()
             : null,
@@ -1310,8 +1800,8 @@ watch(
         placeOfDeath.value,
         causeOfDeath.value,
         ethnicGroup.value,
-        statedIncomeAmount.value,
         residentSinceYear.value,
+        JSON.stringify(filledDependents.value),
         statedCivilStatus.value,
         soloParentCircumstance.value,
         JSON.stringify(children.value),
@@ -1335,6 +1825,12 @@ watch(
         schedulePreview(true);
     },
 );
+
+watch(requiresRepresentative, (required) => {
+    if (required) {
+        representativeRequested.value = true;
+    }
+});
 
 onMounted(loadTypes);
 onBeforeUnmount(() => {

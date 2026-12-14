@@ -1,5 +1,4 @@
 import * as lookupService from '@/services/lookupService';
-import { placeNameValidationError } from '@/utils/validation';
 
 export function emptyHouseholdQuestionLookups() {
     return {
@@ -107,8 +106,11 @@ export function emptyHouseholdQuestionsForm(defaults = {}) {
         child_deaths: [],
         common_diseases: ['', '', ''],
         primary_needs: ['', '', ''],
+        intend_to_stay_brgy_id: defaults.barangay_id ?? null,
         intend_to_stay_brgy: withoutBarangayPrefix(defaults.barangay),
+        intend_to_stay_municipality_id: defaults.municipality_id ?? defaults.city_id ?? null,
         intend_to_stay_municipality: defaults.city ?? '',
+        intend_to_stay_province_id: defaults.province_id ?? null,
         intend_to_stay_province: defaults.province ?? '',
     };
 }
@@ -143,8 +145,11 @@ export function householdQuestionsFromRecord(record, defaults = {}) {
         child_deaths: childDeathsFromRecord(record),
         common_diseases: [diseases[0] ?? '', diseases[1] ?? '', diseases[2] ?? ''],
         primary_needs: [needs[0] ?? '', needs[1] ?? '', needs[2] ?? ''],
+        intend_to_stay_brgy_id: record?.intend_to_stay_brgy_id ?? (record?.intend_to_stay_brgy ? null : defaults.barangay_id ?? null),
         intend_to_stay_brgy: record?.intend_to_stay_brgy ?? withoutBarangayPrefix(defaults.barangay),
+        intend_to_stay_municipality_id: record?.intend_to_stay_municipality_id ?? (record?.intend_to_stay_municipality ? null : defaults.municipality_id ?? defaults.city_id ?? null),
         intend_to_stay_municipality: record?.intend_to_stay_municipality ?? defaults.city ?? '',
+        intend_to_stay_province_id: record?.intend_to_stay_province_id ?? (record?.intend_to_stay_province ? null : defaults.province_id ?? null),
         intend_to_stay_province: record?.intend_to_stay_province ?? defaults.province ?? '',
     };
 }
@@ -178,8 +183,11 @@ export function householdQuestionsPayload(form) {
             : [],
         common_diseases: namedList(form.common_diseases),
         primary_needs: namedList(form.primary_needs),
+        intend_to_stay_brgy_id: positiveId(form.intend_to_stay_brgy_id),
         intend_to_stay_brgy: String(form.intend_to_stay_brgy ?? '').trim(),
+        intend_to_stay_municipality_id: positiveId(form.intend_to_stay_municipality_id),
         intend_to_stay_municipality: String(form.intend_to_stay_municipality ?? '').trim(),
+        intend_to_stay_province_id: positiveId(form.intend_to_stay_province_id),
         intend_to_stay_province: String(form.intend_to_stay_province ?? '').trim(),
     };
 }
@@ -218,19 +226,16 @@ export function validateHouseholdQuestions(form, errors) {
         });
     }
 
-    const brgyError = placeNameValidationError(form.intend_to_stay_brgy, 'Intended barangay of stay', true);
-    if (brgyError) {
-        errors.intend_to_stay_brgy = brgyError;
+    if (!Number(form.intend_to_stay_province_id)) {
+        errors.intend_to_stay_province_id = 'Intended province of stay is required.';
     }
 
-    const cityError = placeNameValidationError(form.intend_to_stay_municipality, 'Intended municipality of stay', true);
-    if (cityError) {
-        errors.intend_to_stay_municipality = cityError;
+    if (!Number(form.intend_to_stay_municipality_id)) {
+        errors.intend_to_stay_municipality_id = 'Intended municipality of stay is required.';
     }
 
-    const provinceError = placeNameValidationError(form.intend_to_stay_province, 'Intended province of stay', true);
-    if (provinceError) {
-        errors.intend_to_stay_province = provinceError;
+    if (!Number(form.intend_to_stay_brgy_id)) {
+        errors.intend_to_stay_brgy_id = 'Intended barangay of stay is required.';
     }
 
     return Object.keys(errors).length === 0;
@@ -288,6 +293,12 @@ export function yesNoLabel(value) {
     }
 
     return '—';
+}
+
+function positiveId(value) {
+    const number = Number(value);
+
+    return Number.isInteger(number) && number > 0 ? number : null;
 }
 
 function isYes(value) {

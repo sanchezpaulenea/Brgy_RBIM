@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ApiExceptionMessage;
 use App\Http\Middleware\EnforceSessionTimeout;
 use App\Http\Middleware\EnsureSystemAdministrator;
 use App\Http\Middleware\EnsureUserHasPermission;
@@ -8,6 +9,7 @@ use App\Providers\RepositoryServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -38,4 +40,25 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        /*
+         * Production hides every non-HTTP exception behind "Server Error".
+         * The API should return the reason instead, without the SQL statement
+         * or a stack trace.
+         */
+        $exceptions->respond(function ($response, Throwable $exception, Request $request) {
+            if (! $request->is('api/*') || ! $response instanceof JsonResponse) {
+                return $response;
+            }
+
+            $payload = $response->getData(true);
+
+            if (! is_array($payload) || ($payload['message'] ?? null) !== 'Server Error') {
+                return $response;
+            }
+
+            $payload['message'] = ApiExceptionMessage::from($exception);
+
+            return response()->json($payload, $response->getStatusCode());
+        });
     })->create();

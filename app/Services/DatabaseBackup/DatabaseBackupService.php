@@ -2,10 +2,10 @@
 
 namespace App\Services\DatabaseBackup;
 
-use App\Exports\DatabaseWorkbookExport;
 use App\Models\Logs\Action;
 use App\Models\UserManagement\User;
 use App\Repositories\Interfaces\Logs\AuditLogRepositoryInterface;
+use App\Support\StreamingXlsxWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Maatwebsite\Excel\Excel as ExcelFormat;
-use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -43,6 +41,8 @@ class DatabaseBackupService
 
     public function restore(User $performedBy, string $sql): void
     {
+        $this->raiseLimits();
+
         try {
             $this->locked(function () use ($performedBy, $sql): void {
                 $this->storeSafetyCopy();
@@ -63,6 +63,12 @@ class DatabaseBackupService
      */
     private function render(string $format): array
     {
+        // The whole database is read in one request: give it room so the
+        // download is not cut off by the default PHP limits.
+        if ($format !== 'sql') {
+            $this->raiseLimits();
+        }
+
         try {
             $stamp = now()->format('Y-m-d-His');
 
@@ -73,7 +79,7 @@ class DatabaseBackupService
                     'content_type' => 'application/sql; charset=UTF-8',
                 ],
                 'excel' => [
-                    'body' => Excel::raw(new DatabaseWorkbookExport($this->workbookSheets()), ExcelFormat::XLSX),
+                    'body' => $this->workbook(),
                     'filename' => "rbim-backup-{$stamp}.xlsx",
                     'content_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 ],
@@ -122,6 +128,10 @@ class DatabaseBackupService
     {
         $document = $this->parse($sql);
 
+        // Put back exactly what was backed up. Older imports allowed partial
+        // dates such as 1930-00-00 and zero ids, which strict mode rejects.
+        $previousMode = $this->relaxSqlMode();
+
         Schema::disableForeignKeyConstraints();
 
         try {
@@ -146,10 +156,36 @@ class DatabaseBackupService
             }
         } finally {
             Schema::enableForeignKeyConstraints();
+            $this->restoreSqlMode($previousMode);
         }
 
         try {
             $this->resetAutoIncrements($document['tables']);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    private function relaxSqlMode(): ?string
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            return null;
+        }
+
+        $mode = (string) (DB::selectOne('select @@SESSION.sql_mode as mode')->mode ?? '');
+        DB::statement("SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO'");
+
+        return $mode;
+    }
+
+    private function restoreSqlMode(?string $mode): void
+    {
+        if ($mode === null) {
+            return;
+        }
+
+        try {
+            DB::statement('SET SESSION sql_mode = ?', [$mode]);
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -545,27 +581,65 @@ class DatabaseBackupService
     }
 
     /**
-     * @return list<array{title: string, headings: list<string>, rows: list<list<string>>}>
+     * Every table as a sheet, streamed row by row so a large database
+     * neither runs out of memory nor times out.
      */
-    private function workbookSheets(): array
+    private function workbook(): string
     {
+        $redacted = array_fill_keys($this->redactedColumns(), true);
+        $writer = new StreamingXlsxWriter;
         $used = [];
-        $sheets = [];
 
-        foreach ($this->readingTables(null) as $table) {
-            $title = $this->sheetTitle($table['name'], $used);
+        foreach ($this->tableNames() as $table) {
+            $columns = array_values(array_filter(
+                array_column($this->columns($table), 'name'),
+                fn (string $column): bool => ! isset($redacted[$column]),
+            ));
+
+            if ($columns === []) {
+                continue;
+            }
+
+            $title = $this->sheetTitle($table, $used);
             $used[$title] = true;
-            $sheets[] = [
-                'title' => $title,
-                'headings' => $table['columns'],
-                'rows' => array_map(
-                    fn (array $row): array => array_map($this->cell(...), $row),
-                    $table['rows'],
-                ),
-            ];
+            $rows = (function () use ($table, $columns): \Generator {
+                foreach ($this->rawRows($table, $columns) as $row) {
+                    yield array_map(fn (string $column): string => $this->cell($row[$column] ?? null), $columns);
+                }
+            })();
+
+            $writer->addSheet($title, $columns, $rows);
         }
 
-        return $sheets;
+        return $writer->contents();
+    }
+
+    private function raiseLimits(): void
+    {
+        $current = trim((string) ini_get('memory_limit'));
+        $bytes = $this->iniBytes($current);
+
+        if ($bytes !== -1 && $bytes < 512 * 1024 * 1024) {
+            @ini_set('memory_limit', '512M');
+        }
+
+        @set_time_limit(180);
+    }
+
+    private function iniBytes(string $value): int
+    {
+        if ($value === '' || $value === '-1') {
+            return -1;
+        }
+
+        $number = (int) $value;
+
+        return match (strtolower(substr($value, -1))) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     /**
@@ -667,7 +741,8 @@ class DatabaseBackupService
         $excluded = array_fill_keys($this->excludedTables(), true);
         $names = [];
 
-        foreach (Schema::getTables() as $table) {
+        // Only this connection's database: a server may hold other schemas.
+        foreach (Schema::getTables(Schema::getCurrentSchemaListing()) as $table) {
             $name = $table['name'] ?? null;
 
             if (! is_string($name) || preg_match('/^[A-Za-z0-9_]+$/', $name) !== 1) {
@@ -897,6 +972,16 @@ class DatabaseBackupService
         if (! $lock->get()) {
             throw new ConflictHttpException('A backup or restore is already running. Wait for it to finish, then try again.');
         }
+
+        // A fatal error (out of memory, time limit) skips finally; release
+        // the lock at shutdown too so later downloads are not blocked.
+        register_shutdown_function(static function () use ($lock): void {
+            try {
+                $lock->release();
+            } catch (Throwable) {
+                // Already released.
+            }
+        });
 
         try {
             return $callback();

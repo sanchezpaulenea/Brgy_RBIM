@@ -76,8 +76,25 @@ export function formatMonthYear(isoDate) {
 /**
  * Since Birth is non-migrant. Otherwise 6 months and above is migrant, below that is transient.
  */
+/**
+ * True when the transfer is in the resident's birth month and year: the
+ * resident has lived here since birth. The transfer field only records the
+ * month (stored as YYYY-MM-01), so the day is not compared.
+ */
+export function transferIsBirth(transfer, dateOfBirth) {
+    const value = /^(\d{4})-(\d{2})/.exec(String(transfer ?? '').trim());
+    const birth = /^(\d{4})-(\d{2})/.exec(String(dateOfBirth ?? '').trim());
+
+    if (!value || !birth || birth[1] === '0000') {
+        return false;
+    }
+
+    return value[1] === birth[1] && value[2] === birth[2];
+}
+
 export function classifyMigrationForm(form, { dateOfBirth } = {}) {
-    const sinceBirth = form?.since_birth === true;
+    const sinceBirth = form?.since_birth === true
+        || transferIsBirth(form?.date_of_transfer_in_brgy, dateOfBirth);
     const transferDate = sinceBirth
         ? (transferMonthFromDate(dateOfBirth) || transferMonthFromDate(form?.date_of_transfer_in_brgy))
         : transferMonthFromDate(form?.date_of_transfer_in_brgy);

@@ -52,7 +52,7 @@
                         :disabled="exporting !== ''"
                         @click="download('excel')"
                     >
-                        {{ exporting === 'excel' ? 'Preparing Excel...' : 'Download Excel' }}
+                        {{ exporting === 'excel' ? 'Preparing spreadsheet...' : 'Export Spreadsheet' }}
                     </button>
                     <button
                         type="button"

@@ -119,6 +119,10 @@ const props = defineProps({
         type: Function,
         default: null,
     },
+    displayValue: {
+        type: String,
+        default: '',
+    },
 });
 
 const emit = defineEmits(['update:modelValue', 'update:query', 'create']);
@@ -177,6 +181,12 @@ const itemCount = computed(() => filtered.value.length + (newName.value ? 1 : 0)
 watch(selected, (option) => {
     if (option) {
         query.value = option.label;
+    }
+}, { immediate: true });
+
+watch(() => props.displayValue, (value) => {
+    if (!selected.value && !query.value && value) {
+        query.value = value;
     }
 }, { immediate: true });
 

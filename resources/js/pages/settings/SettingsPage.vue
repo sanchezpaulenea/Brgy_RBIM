@@ -9,6 +9,32 @@
                 {{ successMessage }}
             </div>
 
+            <section v-if="canUpdateSettings && !loading && settings.length" class="rbim-card p-6">
+                <h2 class="text-sm font-semibold text-slate-900">Official location</h2>
+                <p class="mt-1 text-sm text-slate-600">
+                    Choose the province, city or municipality, and barangay from the registry. Saving updates the barangay name, city name, and address in Barangay Information below; those three are not edited directly.
+                </p>
+                <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                    <GeographicPlaceFields
+                        v-model="officialPlace"
+                        id-prefix="official-location"
+                        :name-keys="{ province: 'province', municipality: 'city', barangay: 'barangay' }"
+                        :can-create="canUpdateSettings"
+                        required
+                    />
+                </div>
+                <p v-if="locationError" class="rbim-error">{{ locationError }}</p>
+                <div class="mt-4">
+                    <button
+                        type="button"
+                        class="rbim-btn"
+                        :disabled="savingLocation"
+                        @click="saveOfficialLocation"
+                    >
+                        {{ savingLocation ? 'Saving...' : 'Save location' }}
+                    </button>
+                </div>
+            </section>
             <div v-if="loading" class="rbim-card p-8 text-center text-sm text-slate-500">
                 Loading settings...
             </div>
@@ -68,12 +94,12 @@
                                         <span class="whitespace-nowrap font-medium text-slate-900">
                                             {{ setting.typed_value ?? setting.setting_value }}
                                         </span>
-                                        <p v-if="isRetentionSetting(setting)" class="rbim-hint whitespace-nowrap">
-                                            Changed on Log Retention and Archiving.
+                                        <p v-if="isLocationSetting(setting)" class="rbim-hint whitespace-nowrap">
+                                            Set from Official location above.
                                         </p>
                                     </template>
                                 </td>
-                                <td class="whitespace-nowrap py-3 pl-24 pr-4 text-slate-600">
+                                <td class="break-words py-3 pl-24 pr-4 text-slate-600">
                                     {{ setting.description }}
                                 </td>
                                 <td v-if="canUpdateSettings" class="whitespace-nowrap px-4 py-3">
@@ -104,7 +130,7 @@
                                                 Remove
                                             </button>
                                         </div>
-                                        <p v-else-if="isRetentionSetting(setting)" class="whitespace-nowrap text-xs text-slate-500">
+                                        <p v-else-if="isLocationSetting(setting)" class="whitespace-nowrap text-xs text-slate-500">
                                             Read only here.
                                         </p>
                                         <div v-else-if="editingId === setting.setting_id" class="flex flex-wrap gap-2">
@@ -167,6 +193,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import GeographicPlaceFields from '@/components/GeographicPlaceFields.vue';
 import PasswordConfirmDialog from '@/components/PasswordConfirmDialog.vue';
 import { useAdministratorPasswordConfirm } from '@/composables/useAdministratorPasswordConfirm';
 import { useAuth } from '@/composables/useAuth';
@@ -176,6 +203,8 @@ import { formatSettingLabel } from '@/utils/format';
 import { SETTING_INT_RANGES, settingValueValidationError } from '@/utils/validation';
 
 const SETTING_HINTS = {
+    low_income_annual_threshold: 'Annual income threshold, in pesos, for a family of the size below (₱351,210 for a family of 5). Low Income certificates scale it to the applicant\'s family size.',
+    low_income_family_size: 'Number of family members the annual threshold is for.',
     barangay_name: 'The official barangay name, for example “Barangay Happy Hallow”.',
     barangay_address: 'Include the barangay, city, and province, for example “Barangay Happy Hallow, Baguio City, Benguet”.',
     city_name: 'The city or municipality the barangay belongs to, for example “Baguio City”.',
@@ -188,6 +217,7 @@ const SETTING_HINTS = {
     account_lockout_minutes: 'Whole number between 1 and 1440 minutes (24 hours).',
     session_timeout_minutes: 'Whole number between 5 and 480 minutes (8 hours).',
     audit_log_retention_days: 'Whole number between 30 and 3650 days (10 years).',
+    user_log_retention_days: 'Whole number between 30 and 3650 days (10 years).',
     punong_barangay_name: 'Letters, spaces, periods, hyphens, and apostrophes only. Example: Soriano A. Palunan.',
 };
 
@@ -203,6 +233,8 @@ const SETTING_PLACEHOLDERS = {
 };
 
 const NUMERIC_INPUT_MODES = {
+    low_income_family_size: 'numeric',
+    low_income_annual_threshold: 'numeric',
     barangay_code: 'numeric',
     barangay_contact_no: 'tel',
     barangay_email: 'email',
@@ -210,8 +242,8 @@ const NUMERIC_INPUT_MODES = {
 
 /**
  * The settings table stores every key in one flat list; the page presents them
- * as three categories so barangay profile, security, and audit values are not
- * mixed together.
+ * in categories so barangay profile, security, low income, and audit values are
+ * not mixed together.
  */
 const SETTING_GROUPS = [
     {
@@ -240,8 +272,17 @@ const SETTING_GROUPS = [
         ],
     },
     {
+        title: 'Low Income Thresholds',
+        description: 'Low Income certificates compare the applicant\'s annual income with this threshold, scaled to their family size.',
+        centerValues: true,
+        keys: [
+            'low_income_annual_threshold',
+            'low_income_family_size',
+        ],
+    },
+    {
         title: 'Session and Audit Settings',
-        description: 'Idle session handling. Retention periods are changed on Log Retention and Archiving.',
+        description: 'Idle session handling and how many days logs stay in the live list before they can be archived.',
         centerValues: true,
         keys: [
             'session_timeout_minutes',
@@ -269,6 +310,16 @@ const error = ref('');
 const successMessage = ref('');
 const signatureUploading = ref(false);
 const confirmRemoveSignature = ref(false);
+const savingLocation = ref(false);
+const locationError = ref('');
+const officialPlace = reactive({
+    province: '',
+    province_id: null,
+    city: '',
+    municipality_id: null,
+    barangay: '',
+    barangay_id: null,
+});
 
 const canUpdateSettings = computed(() => (
     isSuperAdmin.value && hasPermission('setting.update')
@@ -301,11 +352,13 @@ const settingGroups = computed(() => {
     return grouped.filter((group) => group.settings.length);
 });
 
-const RETENTION_SETTING_KEYS = ['audit_log_retention_days', 'user_log_retention_days'];
 const ACCOUNT_SECURITY_SETTING_KEYS = SETTING_GROUPS.find((group) => group.title === 'Account and Security Settings')?.keys ?? [];
 
-function isRetentionSetting(setting) {
-    return RETENTION_SETTING_KEYS.includes(setting.setting_key);
+/** Barangay name, address, and city follow the Official location picker. */
+const LOCATION_SETTING_KEYS = ['barangay_name', 'barangay_address', 'city_name'];
+
+function isLocationSetting(setting) {
+    return LOCATION_SETTING_KEYS.includes(setting.setting_key);
 }
 
 function rangeFor(setting) {
@@ -345,11 +398,98 @@ async function loadSettings() {
 
     try {
         settings.value = await settingService.fetchSettings();
+        applyOfficialPlace();
     } catch (err) {
         error.value = extractErrorMessage(err, 'Unable to load settings.');
     } finally {
         loading.value = false;
     }
+}
+
+function settingByKey(key) {
+    return settings.value.find((setting) => setting.setting_key === key) ?? null;
+}
+
+function applyOfficialPlace() {
+    const address = String(settingByKey('barangay_address')?.setting_value ?? '');
+    const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
+
+    officialPlace.barangay = String(settingByKey('barangay_name')?.setting_value ?? '')
+        .replace(/^(barangay|brgy\.?)\s+/i, '');
+    officialPlace.city = String(settingByKey('city_name')?.setting_value ?? '');
+    officialPlace.province = parts.length >= 3 ? parts[parts.length - 1] : '';
+}
+
+async function saveOfficialLocation() {
+    locationError.value = '';
+
+    if (!Number(officialPlace.province_id) || !Number(officialPlace.municipality_id) || !Number(officialPlace.barangay_id)) {
+        locationError.value = 'Select a province, city or municipality, and barangay from the registry.';
+
+        return;
+    }
+
+    const barangaySetting = settingByKey('barangay_name');
+    const citySetting = settingByKey('city_name');
+    const addressSetting = settingByKey('barangay_address');
+    const currentBarangay = String(barangaySetting?.setting_value ?? '');
+    let barangayName = String(officialPlace.barangay ?? '').trim();
+
+    if (/^barangay\b/i.test(currentBarangay) && !/^barangay\b/i.test(barangayName)) {
+        const prefixed = `Barangay ${barangayName}`;
+
+        if (prefixed.length <= 45) {
+            barangayName = prefixed;
+        }
+    }
+
+    const cityName = String(officialPlace.city ?? '').trim();
+    const provinceName = String(officialPlace.province ?? '').trim();
+    const address = [barangayName, cityName, provinceName].filter(Boolean).join(', ');
+    const updates = [
+        [barangaySetting, barangayName],
+        [citySetting, cityName],
+        [addressSetting, address.length <= 45 ? address : currentAddressOrEmpty(addressSetting)],
+    ];
+
+    for (const [setting, value] of updates) {
+        if (!setting) {
+            continue;
+        }
+
+        const validationError = settingValueValidationError(setting, value);
+
+        if (validationError) {
+            locationError.value = validationError;
+
+            return;
+        }
+    }
+
+    savingLocation.value = true;
+
+    try {
+        for (const [setting, value] of updates) {
+            if (!setting || String(setting.setting_value ?? '') === String(value)) {
+                continue;
+            }
+
+            const updated = await settingService.updateSetting(setting.setting_id, value);
+            settings.value = settings.value.map((row) => (
+                row.setting_id === updated.setting_id ? updated : row
+            ));
+        }
+
+        successMessage.value = 'Official location saved.';
+    } catch (err) {
+        locationError.value = extractErrorMessage(err, 'Unable to save the official location.');
+    } finally {
+        savingLocation.value = false;
+    }
+}
+
+function currentAddressOrEmpty(setting) {
+    return String(setting?.setting_value ?? '');
 }
 
 async function saveSetting(setting) {

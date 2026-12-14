@@ -16,9 +16,13 @@ return [
     | Supported: "file", "cookie", "database", "memcached",
     |            "redis", "dynamodb", "array"
     |
+    | Laravel Cloud sets SESSION_DRIVER=database, but the SQL dump has no
+    | `sessions` table. Always use cookie sessions outside of tests so login
+    | does not depend on that table or a writable filesystem.
+    |
     */
 
-    'driver' => env('SESSION_DRIVER', 'database'),
+    'driver' => env('SESSION_DRIVER') === 'array' ? 'array' : 'cookie',
 
     /*
     |--------------------------------------------------------------------------

@@ -9,7 +9,7 @@
             aria-autocomplete="list"
             :aria-expanded="open"
             maxlength="100"
-            placeholder="Search or select a child"
+            :placeholder="placeholder"
             class="rbim-input rbim-search py-2"
             @focus="open = true"
             @input="onInput"
@@ -37,13 +37,13 @@
             v-else-if="open && !options.length"
             class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-lg"
         >
-            No children in this household. The name you type will be used.
+            {{ emptyText }}
         </p>
         <p
             v-else-if="open && query.trim() && !filtered.length"
             class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-lg"
         >
-            No matching child. The name you type will be used.
+            {{ noMatchText }}
         </p>
     </div>
 </template>
@@ -64,6 +64,18 @@ const props = defineProps({
     inputId: {
         type: String,
         required: true,
+    },
+    placeholder: {
+        type: String,
+        default: 'Search or select a child',
+    },
+    emptyText: {
+        type: String,
+        default: 'No children in this household. The name you type will be used.',
+    },
+    noMatchText: {
+        type: String,
+        default: 'No matching child. The name you type will be used.',
     },
 });
 

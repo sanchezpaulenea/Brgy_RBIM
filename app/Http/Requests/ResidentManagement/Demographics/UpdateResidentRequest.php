@@ -3,7 +3,10 @@
 namespace App\Http\Requests\ResidentManagement\Demographics;
 
 use App\Models\ResidentManagement\Demographic\RelationshipToHouseholdHead;
+use App\Models\ResidentManagement\Demographic\ResidentStatus;
+use App\Models\ResidentManagement\Demographic\Resident;
 use App\Rules\ValidPersonnelName;
+use App\Support\HouseholdAgeOrder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -79,10 +82,18 @@ class UpdateResidentRequest extends FormRequest
                 Rule::exists('resident', 'resident_id'),
             ],
             'former_head_relationship_to_hh_id' => [
-                'required_with:new_head_resident_id',
+                // Inferred from the new head's relationship when the head is Deceased.
+                Rule::requiredIf(fn (): bool => $this->filled('new_head_resident_id')
+                    && (int) $this->input('resident_status_id') !== ResidentStatus::DECEASED),
+                'nullable',
                 'integer',
                 Rule::exists('relationship_to_hh', 'relationship_to_hh_id'),
                 Rule::notIn([RelationshipToHouseholdHead::HEAD]),
+            ],
+            'new_head_supporting_document_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('supporting_document', 'supporting_document_id'),
             ],
         ];
     }
@@ -154,6 +165,38 @@ class UpdateResidentRequest extends FormRequest
                     'resident',
                     'Provide at least one resident field to update.',
                 );
+            },
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty() || $this->filled('new_head_resident_id')) {
+                    return;
+                }
+
+                $resident = $this->route('resident');
+
+                if (! $resident instanceof Resident) {
+                    $resident = Resident::query()->find((int) $resident);
+                }
+
+                if (! $resident instanceof Resident) {
+                    return;
+                }
+
+                $householdId = (int) ($this->input('household_id') ?? $resident->household_id);
+                $dateOfBirth = $this->input('date_of_birth') ?? $resident->date_of_birth;
+                $isHead = (int) $resident->relationship_to_hh_id === RelationshipToHouseholdHead::HEAD
+                    && ! $this->exists('relationship_to_hh_id');
+
+                $error = $isHead
+                    ? HouseholdAgeOrder::headViolation($householdId, (int) $resident->resident_id, $dateOfBirth)
+                    : HouseholdAgeOrder::memberViolation(
+                        $householdId,
+                        (int) ($this->input('relationship_to_hh_id') ?? $resident->relationship_to_hh_id),
+                        $dateOfBirth,
+                    );
+
+                if ($error !== null) {
+                    $validator->errors()->add('date_of_birth', $error);
+                }
             },
         ];
     }

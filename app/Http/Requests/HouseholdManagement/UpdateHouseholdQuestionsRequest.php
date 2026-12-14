@@ -61,6 +61,9 @@ class UpdateHouseholdQuestionsRequest extends FormRequest
             'intend_to_stay_brgy',
             'intend_to_stay_municipality',
             'intend_to_stay_province',
+            'intend_to_stay_brgy_id',
+            'intend_to_stay_municipality_id',
+            'intend_to_stay_province_id',
         ]);
     }
 }

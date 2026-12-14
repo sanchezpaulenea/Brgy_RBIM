@@ -66,6 +66,24 @@
                         @update:query="rememberSchoolBarangayLabel"
                     />
                 </div>
+                <div class="sm:col-span-2">
+                    <LookupCombobox
+                        :model-value="form.school_id"
+                        :options="schoolOptions"
+                        :search="searchSchools"
+                        can-create
+                        :max-length="150"
+                        label="School/University Name"
+                        placeholder="Search school or university"
+                        :input-id="`${idPrefix}-school_id`"
+                        :display-value="form.school_label || ''"
+                        :error="errors.school_id || schoolError"
+                        hint="Type at least 2 letters to search. If the school is not listed, choose Add to save it."
+                        @update:model-value="selectSchool"
+                        @update:query="rememberSchoolLabel"
+                        @create="addSchool"
+                    />
+                </div>
             </template>
             <p
                 v-if="!educationRelevance.highest_level && !educationRelevance.enrollment"
@@ -466,16 +484,19 @@
                 <label class="rbim-label" :for="`${idPrefix}-registered_barangay_voter`">
                     Barangay Where Registered<span class="rbim-required" aria-hidden="true">*</span>
                 </label>
-                <input
-                    :id="`${idPrefix}-registered_barangay_voter`"
-                    v-model="form.registered_barangay_voter"
-                    type="text"
-                    maxlength="45"
-                    class="rbim-input"
-                    :class="{ 'rbim-input-error': errors.registered_barangay_voter }"
-                    @input="errors.registered_barangay_voter = ''"
-                >
-                <p v-if="errors.registered_barangay_voter" class="rbim-error">{{ errors.registered_barangay_voter }}</p>
+                <LookupCombobox
+                    :model-value="form.registered_barangay_voter_id"
+                    :options="voterBarangayOptions"
+                    :search="searchVoterBarangays"
+                    :display-value="form.registered_barangay_voter"
+                    label=""
+                    placeholder="Search barangay"
+                    :input-id="`${idPrefix}-registered_barangay_voter`"
+                    :error="errors.registered_barangay_voter"
+                    hint="Search the barangay registry. The list includes the city or municipality."
+                    required
+                    @update:model-value="selectVoterBarangay"
+                />
             </div>
         </template>
 
@@ -662,7 +683,7 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import BirthDateField from '@/components/BirthDateField.vue';
 import LookupCombobox from '@/components/LookupCombobox.vue';
 import { extractErrorMessage } from '@/services/http';
@@ -764,6 +785,85 @@ function rememberSchoolBarangayLabel(label) {
 
 function searchSchoolBarangays(term) {
     return lookupService.searchBarangays(term);
+}
+
+const schoolError = ref('');
+
+const schoolOptions = computed(() => {
+    const id = Number(props.form.school_id);
+    const label = String(props.form.school_label ?? '').trim();
+
+    if (!Number.isInteger(id) || id <= 0 || label === '') {
+        return [];
+    }
+
+    return [{ id, label }];
+});
+
+function selectSchool(id) {
+    props.form.school_id = id || '';
+
+    if (!id) {
+        props.form.school_label = '';
+    }
+
+    schoolError.value = '';
+    delete props.errors.school_id;
+}
+
+function rememberSchoolLabel(label) {
+    if (props.form.school_id) {
+        props.form.school_label = label;
+    }
+}
+
+function searchSchools(term) {
+    return lookupService.searchSchools(term);
+}
+
+async function addSchool(name) {
+    schoolError.value = '';
+
+    try {
+        const item = await lookupService.createSchool(name);
+        props.form.school_id = item.id;
+        props.form.school_label = item.label;
+        delete props.errors.school_id;
+    } catch (err) {
+        schoolError.value = err?.response?.data?.errors?.school_name?.[0]
+            ?? err?.response?.data?.message
+            ?? 'Unable to add this school.';
+    }
+}
+
+const voterBarangayResults = ref([]);
+
+const voterBarangayOptions = computed(() => {
+    const id = Number(props.form.registered_barangay_voter_id);
+    const name = String(props.form.registered_barangay_voter ?? '').trim();
+
+    if (!Number.isInteger(id) || id <= 0 || name === '') {
+        return [];
+    }
+
+    return [{ id, label: name, barangay_name: name }];
+});
+
+function searchVoterBarangays(term) {
+    return lookupService.searchBarangays(term).then((items) => {
+        voterBarangayResults.value = items;
+
+        return items;
+    });
+}
+
+function selectVoterBarangay(id) {
+    const option = voterBarangayResults.value.find((item) => Number(item.id) === Number(id))
+        ?? voterBarangayOptions.value.find((item) => Number(item.id) === Number(id));
+
+    props.form.registered_barangay_voter_id = id || '';
+    props.form.registered_barangay_voter = option?.barangay_name || '';
+    delete props.errors.registered_barangay_voter;
 }
 
 function applyEducationSchoolLevel() {

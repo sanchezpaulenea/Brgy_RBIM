@@ -12,7 +12,7 @@ interface UserLogRepositoryInterface
     public function createLog(
         ?int $userId,
         int $loginStatusId,
-        string $ipAddress,
+        ?string $ipAddress,
         string $device
     ): UserLog;
 

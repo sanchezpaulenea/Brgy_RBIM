@@ -40,6 +40,21 @@ class Barangay extends Model
         return implode(', ', $parts);
     }
 
+    public static function officialName(string $value): ?string
+    {
+        $name = trim($value);
+
+        if ($name === '') {
+            return null;
+        }
+
+        $official = static::query()
+            ->whereRaw('LOWER(barangay_name) = ?', [mb_strtolower($name)])
+            ->value('barangay_name');
+
+        return is_string($official) && $official !== '' ? $official : null;
+    }
+
     public static function idForLocation(string $barangay, string $municipality, string $province): ?int
     {
         $barangayName = mb_strtolower(trim($barangay));

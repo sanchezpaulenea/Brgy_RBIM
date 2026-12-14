@@ -10,7 +10,7 @@
             </div>
             <div v-if="canExport" class="flex flex-wrap gap-2 print:hidden">
                 <button type="button" class="rbim-btn-outline" :disabled="busy" @click="$emit('export', 'excel')">
-                    {{ busy === 'excel' ? 'Preparing Excel…' : 'Export Excel' }}
+                    {{ busy === 'excel' ? 'Preparing spreadsheet…' : 'Export Spreadsheet' }}
                 </button>
                 <button type="button" class="rbim-btn-outline" :disabled="busy" @click="$emit('export', 'csv')">
                     {{ busy === 'csv' ? 'Preparing CSV…' : 'Export CSV' }}

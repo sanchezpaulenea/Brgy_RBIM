@@ -293,7 +293,7 @@
                                 :disabled="titleProblem !== '' || subtitleProblem !== '' || exporting !== ''"
                                 @click="download('excel')"
                             >
-                                {{ exporting === 'excel' ? 'Preparing Excel...' : 'Export Excel' }}
+                                {{ exporting === 'excel' ? 'Preparing Excel...' : 'Export .xlsx' }}
                             </button>
                             <button
                                 type="button"
@@ -301,7 +301,7 @@
                                 :disabled="titleProblem !== '' || subtitleProblem !== '' || exporting !== ''"
                                 @click="download('csv')"
                             >
-                                {{ exporting === 'csv' ? 'Preparing CSV...' : 'Export CSV' }}
+                                {{ exporting === 'csv' ? 'Preparing CSV...' : 'Export .csv' }}
                             </button>
                         </div>
                         <p v-else class="text-sm text-slate-600">You do not have permission to export reports.</p>

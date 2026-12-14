@@ -3,6 +3,10 @@
 namespace App\Http\Requests\BarangayPersonnel;
 
 use App\Models\BarangayPersonnel\PersonnelPosition;
+use App\Models\ResidentManagement\Demographic\Resident;
+use App\Models\ResidentManagement\Demographic\Suffix;
+use App\Services\BarangayPersonnel\PersonnelEligibility;
+use Illuminate\Validation\Validator;
 use App\Rules\ValidPersonnelName;
 use App\Rules\ValidPositionName;
 use Illuminate\Foundation\Http\FormRequest;
@@ -18,6 +22,23 @@ class StorePersonnelRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // Personnel are picked from the registered residents: their name,
+        // birth date and sex come from the resident record.
+        $resident = is_numeric($this->input('resident_id'))
+            ? Resident::query()->find((int) $this->input('resident_id'))
+            : null;
+
+        if ($resident instanceof Resident) {
+            $this->merge([
+                'personnel_last_name' => $resident->last_name,
+                'personnel_first_name' => $resident->first_name,
+                'personnel_middle_name' => $resident->middle_name,
+                'personnel_suffix_id' => $resident->suffix_id ?: Suffix::idMatchingLabel(null),
+                'personnel_date_of_birth' => $resident->date_of_birth?->toDateString(),
+                'sex_id' => $resident->sex_id,
+            ]);
+        }
+
         $this->merge([
             'personnel_last_name' => $this->titleCaseName($this->input('personnel_last_name')),
             'personnel_first_name' => $this->titleCaseName($this->input('personnel_first_name')),
@@ -32,6 +53,7 @@ class StorePersonnelRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'resident_id' => ['required', 'integer', Rule::exists('resident', 'resident_id')],
             'personnel_last_name' => ['required', 'string', 'max:45', new ValidPersonnelName],
             'personnel_first_name' => ['required', 'string', 'max:45', new ValidPersonnelName],
             'personnel_middle_name' => ['nullable', 'string', 'max:45', new ValidPersonnelName],
@@ -63,6 +85,8 @@ class StorePersonnelRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'resident_id.required' => 'Search and select the resident to register as personnel.',
+            'resident_id.exists' => 'The selected resident does not exist.',
             'personnel_last_name.required' => 'Last name is required.',
             'personnel_first_name.required' => 'First name is required.',
             'personnel_date_of_birth.required' => 'Date of birth is required.',
@@ -76,6 +100,33 @@ class StorePersonnelRequest extends FormRequest
             'position_name.unique' => 'This position name already exists.',
             'position_name.max' => 'Position name must not exceed 45 characters.',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $resident = Resident::query()->find((int) $this->input('resident_id'));
+
+            if (! $resident instanceof Resident) {
+                return;
+            }
+
+            $positionName = $this->input('position_name');
+
+            if (blank($positionName) && is_numeric($this->input('position_id'))) {
+                $positionName = PersonnelPosition::query()->whereKey((int) $this->input('position_id'))->value('position_name');
+            }
+
+            $issues = app(PersonnelEligibility::class)->issuesFor($resident, is_string($positionName) ? $positionName : null);
+
+            if ($issues !== []) {
+                $validator->errors()->add('resident_id', 'This resident cannot be registered for this position: '.implode(' ', $issues));
+            }
+        });
     }
 
     private function titleCaseName(mixed $value): mixed

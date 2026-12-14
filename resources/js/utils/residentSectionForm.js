@@ -63,6 +63,8 @@ export function emptySectionForm(key) {
             school_lvl_id: '',
             place_of_school_brgy_id: '',
             place_of_school_label: '',
+            school_id: '',
+            school_label: '',
         },
         economic: {
             monthly_income: '',
@@ -103,6 +105,7 @@ export function emptySectionForm(key) {
             ncsc_rrn_id_number: '',
             osca_id_number: '',
             is_registered_barangay_voter: '',
+            registered_barangay_voter_id: '',
             registered_barangay_voter: '',
         },
         migration: {
@@ -542,6 +545,7 @@ export function prepareSectionPayload(key, form, { lookups = {}, resident = {} }
             lookupById(lookups.currentEnrollmentStatus, form.current_enrollement_status_id),
         )) {
             payload.place_of_school_brgy_id = null;
+            payload.school_id = null;
             delete payload.place_of_school_label;
             payload.school_lvl_id = notApplicableSchoolLvlId(lookups.schoolLvl);
         }
@@ -551,6 +555,7 @@ export function prepareSectionPayload(key, form, { lookups = {}, resident = {} }
         }
 
         delete payload.place_of_school_label;
+        delete payload.school_label;
     }
 
     if (key === 'economic') {
@@ -643,6 +648,7 @@ export function prepareSectionPayload(key, form, { lookups = {}, resident = {} }
         }
 
         delete payload.is_registered_barangay_voter;
+        delete payload.registered_barangay_voter_id;
     }
 
     if (key === 'ctc') {

@@ -30,6 +30,11 @@ class Certificate extends Model
         'representative_name',
         'representative_relationship',
         'representative_pronouns',
+        'representative_resident_id',
+        'verifier_resident_id',
+        'verifier_id_type',
+        'verifier_id_number',
+        'verifier_letter_presented',
     ];
 
     /**
@@ -37,6 +42,7 @@ class Certificate extends Model
      */
     protected $casts = [
         'date_of_issue' => 'datetime',
+        'verifier_letter_presented' => 'boolean',
     ];
 
     public function getRouteKeyName(): string
@@ -62,6 +68,26 @@ class Certificate extends Model
             'type_of_certificate_id',
             'type_of_certificate_id',
         );
+    }
+
+    /**
+     * Registered resident picked as representative (null for older, free-text rows).
+     *
+     * @return BelongsTo<Resident, $this>
+     */
+    public function representative(): BelongsTo
+    {
+        return $this->belongsTo(Resident::class, 'representative_resident_id', 'resident_id');
+    }
+
+    /**
+     * Household or clan member who vouched for a transient resident.
+     *
+     * @return BelongsTo<Resident, $this>
+     */
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(Resident::class, 'verifier_resident_id', 'resident_id');
     }
 
     /**

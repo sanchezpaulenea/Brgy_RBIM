@@ -123,3 +123,9 @@ export async function updatePersonnel(personnelId, payload) {
         throw error;
     }
 }
+
+export async function searchResidentCandidates(search) {
+    const { data } = await http.get('/barangay-personnel/resident-candidates', { params: { search } });
+
+    return data.items ?? [];
+}

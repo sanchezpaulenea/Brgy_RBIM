@@ -36,6 +36,22 @@ export async function fetchCertificateHistory(residentId, page = 1) {
     return data;
 }
 
+export async function fetchCertificateEligibility(residentId, typeOfCertificateId) {
+    const { data } = await http.get(`/certificates/residents/${residentId}/eligibility`, {
+        params: { type_of_certificate_id: typeOfCertificateId },
+    });
+
+    return data.resident ?? null;
+}
+
+export async function fetchRelatedResidents(residentId, search = '') {
+    const { data } = await http.get(`/certificates/residents/${residentId}/related`, {
+        params: { search: search || undefined },
+    });
+
+    return data ?? { household: [], clan: [], clan_name: null };
+}
+
 export async function previewCertificate(payload) {
     const { data } = await http.post('/certificates/preview', payload);
 
@@ -107,4 +123,12 @@ function filenameFromDisposition(disposition) {
     const match = /filename="?([^"]+)"?/i.exec(disposition ?? '');
 
     return match?.[1] ?? 'certificate.pdf';
+}
+
+export async function fetchCertificateCandidates(typeOfCertificateId) {
+    const { data } = await http.get('/certificates/candidates', {
+        params: { type_of_certificate_id: typeOfCertificateId },
+    });
+
+    return data ?? { label: null, residents: [] };
 }

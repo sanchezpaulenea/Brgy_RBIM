@@ -16,17 +16,20 @@ return [
     | authentication cookies. Typically, these should include your local
     | and production domains which access your API via a frontend SPA.
     |
-    | The host that received the request is always appended. An explicit
-    | SANCTUM_STATEFUL_DOMAINS list would otherwise replace that default,
-    | and `php artisan serve` (http://127.0.0.1:8000) would reach login
-    | with no session store.
+    | The application URL and the host that received the request are always
+    | included. An explicit SANCTUM_STATEFUL_DOMAINS list would otherwise
+    | replace them, and Laravel Cloud (or `php artisan serve`) would reach
+    | login with no session store.
     |
     */
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,localhost:5173,localhost:8000,127.0.0.1,127.0.0.1:5173,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-    )).Sanctum::currentRequestHost()),
+    'stateful' => array_values(array_unique(array_filter(array_map(
+        'trim',
+        explode(',', implode(',', array_filter([
+            env('SANCTUM_STATEFUL_DOMAINS', 'localhost,localhost:3000,localhost:5173,localhost:8000,127.0.0.1,127.0.0.1:5173,127.0.0.1:8000,::1'),
+            Sanctum::currentApplicationUrlWithPort(),
+            Sanctum::currentRequestHost(),
+        ])))
+    )))),
 
     /*
     |--------------------------------------------------------------------------

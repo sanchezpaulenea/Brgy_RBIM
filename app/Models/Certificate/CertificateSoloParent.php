@@ -3,6 +3,7 @@
 namespace App\Models\Certificate;
 
 use App\Models\BarangayPersonnel\BarangayPersonnel;
+use App\Models\HouseholdManagement\SupportingDocument;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +27,7 @@ class CertificateSoloParent extends Model
         'neighbor_name',
         'neighbor_address',
         'circumstance',
+        'supporting_document_id',
     ];
 
     /**
@@ -50,6 +52,14 @@ class CertificateSoloParent extends Model
     public function kagawad(): BelongsTo
     {
         return $this->belongsTo(BarangayPersonnel::class, 'social_service_kagawad_id', 'personnel_id');
+    }
+
+    /**
+     * @return BelongsTo<SupportingDocument, $this>
+     */
+    public function supportingDocument(): BelongsTo
+    {
+        return $this->belongsTo(SupportingDocument::class, 'supporting_document_id', 'supporting_document_id');
     }
 
     /**

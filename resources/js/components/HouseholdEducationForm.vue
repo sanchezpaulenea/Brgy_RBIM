@@ -55,26 +55,30 @@
             </div>
             <div v-if="isEnrolled" class="sm:col-span-2">
                 <label class="rbim-label" :for="`${idPrefix}-school_location`">
-                    School location<span class="rbim-required" aria-hidden="true">*</span>
+                    School Barangay<span class="rbim-required" aria-hidden="true">*</span>
                 </label>
-                <input
-                    :id="`${idPrefix}-school_location`"
-                    :value="modelValue.school_location"
-                    type="text"
-                    maxlength="45"
-                    placeholder="Barangay, city, or school name"
-                    class="rbim-input"
-                    :class="{ 'rbim-input-error': errors.school_location }"
-                    @input="patch('school_location', $event.target.value)"
-                >
-                <p v-if="errors.school_location" class="rbim-error">{{ errors.school_location }}</p>
+                <LookupCombobox
+                    :model-value="modelValue.school_barangay_id"
+                    :options="schoolBarangayOptions"
+                    :search="searchSchoolBarangays"
+                    :display-value="modelValue.school_location"
+                    label=""
+                    placeholder="Search barangay"
+                    :input-id="`${idPrefix}-school_location`"
+                    :error="errors.school_location"
+                    hint="Search the barangay where the school is located."
+                    required
+                    @update:model-value="selectSchoolBarangay"
+                />
             </div>
         </div>
     </fieldset>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import LookupCombobox from '@/components/LookupCombobox.vue';
+import * as lookupService from '@/services/lookupService';
 import { ageFromDateOfBirth } from '@/utils/format';
 import { schoolLevelLabelForHighestEducation } from '@/utils/residentProfiling';
 
@@ -130,9 +134,39 @@ const showAttainment = computed(() => age.value !== null && age.value >= 5);
 const showEnrollment = computed(() => age.value !== null && age.value >= 3 && age.value <= 24);
 const isEnrolled = computed(() => props.modelValue.enrollment_status === 'Currently enrolled');
 
-function patch(field, value) {
+const schoolBarangayResults = ref([]);
+
+const schoolBarangayOptions = computed(() => {
+    const id = Number(props.modelValue.school_barangay_id);
+    const name = String(props.modelValue.school_location ?? '').trim();
+
+    if (!Number.isInteger(id) || id <= 0 || name === '') {
+        return [];
+    }
+
+    return [{ id, label: name }];
+});
+
+function searchSchoolBarangays(term) {
+    return lookupService.searchBarangays(term).then((items) => {
+        schoolBarangayResults.value = items;
+
+        return items;
+    });
+}
+
+function selectSchoolBarangay(id) {
+    const option = schoolBarangayResults.value.find((item) => Number(item.id) === Number(id))
+        ?? schoolBarangayOptions.value.find((item) => Number(item.id) === Number(id));
+    const name = option?.barangay_name || '';
+
+    patch('school_location', name, { school_barangay_id: id || null });
+}
+
+function patch(field, value, extra = {}) {
     const next = {
         ...props.modelValue,
+        ...extra,
         [field]: value,
     };
 
@@ -145,6 +179,7 @@ function patch(field, value) {
         next.school_level = '';
         if (field === 'enrollment_status') {
             next.school_location = '';
+            next.school_barangay_id = null;
         }
     }
 

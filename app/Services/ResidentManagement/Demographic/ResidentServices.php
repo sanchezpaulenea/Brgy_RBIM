@@ -6,6 +6,7 @@ use App\Models\HouseholdManagement\Household;
 use App\Models\HouseholdManagement\HouseholdStatus;
 use App\Models\Logs\Action;
 use App\Models\ResidentManagement\Demographic\Resident;
+use App\Models\ResidentManagement\Demographic\RelationshipToHouseholdHead;
 use App\Models\ResidentManagement\Demographic\ResidentStatus;
 use App\Models\UserManagement\User;
 use App\Repositories\Interfaces\HouseholdManagement\HouseholdRepositoryInterface;
@@ -41,6 +42,7 @@ class ResidentServices
         protected MigrationService $migrationService,
         protected CtcService $ctcService,
         protected SkillService $skillService,
+        protected ResidentVerificationService $verificationService,
     ) {}
 
     /**
@@ -133,6 +135,7 @@ class ResidentServices
         $data['clan_id'] = $data['clan_id'] ?? $household->clan_id;
         $data['resident_status_id'] = $data['resident_status_id'] ?? ResidentStatus::ACTIVE;
         $data = $this->nullBlankDemographicLookups($data);
+
         $confirmDuplicate = ! empty($data['confirm_duplicate']);
         unset($data['confirm_duplicate']);
 
@@ -175,7 +178,9 @@ class ResidentServices
             ? $data['former_head_relationship_to_hh_id']
             : null;
 
-        unset($data['new_head_resident_id'], $data['former_head_relationship_to_hh_id']);
+        $supportingDocumentId = isset($data['new_head_supporting_document_id']) ? (int) $data['new_head_supporting_document_id'] : null;
+
+        unset($data['new_head_resident_id'], $data['former_head_relationship_to_hh_id'], $data['new_head_supporting_document_id']);
         $data = $this->nullBlankDemographicLookups($data);
 
         $previous = $this->residentAuditSnapshot($resident);
@@ -187,11 +192,15 @@ class ResidentServices
             $previous,
             $newHeadResidentId,
             $formerHeadRelationshipId,
+            $supportingDocumentId,
         ) {
+            $previousStatusId = (int) $resident->resident_status_id;
             $requiresHeadReplacement = $this->requiresHouseholdHeadReplacement($resident, $data);
             $householdToDeactivate = $this->householdToDeactivate($resident, $data);
 
             if ($requiresHeadReplacement) {
+                $formerHeadRelationshipId ??= $this->inferredFormerHeadRelationship($resident, $data, $newHeadResidentId);
+
                 if ($newHeadResidentId === null || $formerHeadRelationshipId === null) {
                     throw ValidationException::withMessages([
                         'new_head_resident_id' => [
@@ -211,6 +220,7 @@ class ResidentServices
                     $updated,
                     (int) $newHeadResidentId,
                     (int) $formerHeadRelationshipId,
+                    $supportingDocumentId,
                 );
             }
 
@@ -220,10 +230,55 @@ class ResidentServices
                 ]);
             }
 
+            $this->reactivateHouseholdOf($performedBy, $updated, $previousStatusId);
+
             $this->logResidentFieldChanges($performedBy, $updated, $previous);
 
             return $this->formatRecord($updated);
         });
+    }
+
+    /**
+     * A deceased head's relationship to the new head is not asked: it is
+     * the inverse of the new head's relationship to the former head.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function inferredFormerHeadRelationship(Resident $formerHead, array $data, mixed $newHeadResidentId): ?int
+    {
+        if ((int) ($data['resident_status_id'] ?? 0) !== ResidentStatus::DECEASED || ! is_numeric($newHeadResidentId)) {
+            return null;
+        }
+
+        $newHead = Resident::query()->find((int) $newHeadResidentId);
+
+        if (! $newHead instanceof Resident) {
+            return null;
+        }
+
+        $formerHead->loadMissing('sex');
+
+        return RelationshipToHouseholdHead::inverseOf((int) $newHead->relationship_to_hh_id, $formerHead->sex?->sex);
+    }
+
+    /**
+     * A household with an active member cannot stay Inactive or Archived:
+     * when a resident returns to Active (for example a solo head marked
+     * Deceased by mistake), their household is made Active again.
+     */
+    private function reactivateHouseholdOf(User $performedBy, Resident $resident, int $previousStatusId): void
+    {
+        if ((int) $resident->resident_status_id !== ResidentStatus::ACTIVE || $previousStatusId === ResidentStatus::ACTIVE) {
+            return;
+        }
+
+        $household = Household::query()->find((int) $resident->household_id);
+
+        if ($household instanceof Household && (int) $household->household_status_id !== HouseholdStatus::ACTIVE) {
+            $this->householdService->updateHousehold($performedBy, $household, [
+                'household_status_id' => HouseholdStatus::ACTIVE,
+            ]);
+        }
     }
 
     /**
@@ -286,9 +341,12 @@ class ResidentServices
             'is_household_head' => (int) ($resident->household?->head_resident_id ?? 0) === (int) $resident->resident_id,
             'applicable_sections' => $applicableSections,
             'profiling_completeness' => $resident->profilingCompleteness($applicableSections),
+            'verification_status' => $resident->getAttribute('verification_status') ?? Resident::VERIFIED,
+            'is_verified' => $resident->isVerified(),
         ];
 
         if ($includeSubRecords) {
+            $payload['verification'] = $this->verificationService->format($resident);
             $payload['education'] = $resident->education
                 ? $this->educationService->formatRecord($resident->education)
                 : null;

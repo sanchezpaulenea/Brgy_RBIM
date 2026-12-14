@@ -26,7 +26,7 @@
                     <div v-if="loading && !payload" class="grid animate-pulse grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div v-for="item in 4" :key="item" class="h-16 rounded-lg bg-slate-100" />
                     </div>
-                    <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2" :class="(payload?.filters ?? []).length >= 5 ? 'lg:grid-cols-5' : (payload?.filters ?? []).length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'">
                         <label v-for="filter in payload?.filters ?? []" :key="filter.key" class="block text-sm font-medium text-slate-700">
                             {{ filter.label }}
                             <select

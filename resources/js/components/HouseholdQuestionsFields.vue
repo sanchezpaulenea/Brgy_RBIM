@@ -351,51 +351,37 @@
                 Q14. Where does your household intend to stay five years from now?<span class="rbim-required" aria-hidden="true">*</span>
             </p>
             <div class="mt-2 grid gap-4 sm:grid-cols-3">
-                <div>
-                    <label :for="`${idPrefix}-intend_to_stay_brgy`" class="rbim-label">Barangay</label>
-                    <input
-                        :id="`${idPrefix}-intend_to_stay_brgy`"
-                        v-model="form.intend_to_stay_brgy"
-                        type="text"
-                        maxlength="45"
-                        class="rbim-input"
-                        :class="{ 'rbim-input-error': errors.intend_to_stay_brgy }"
-                        @input="errors.intend_to_stay_brgy = ''"
-                    >
-                    <p v-if="errors.intend_to_stay_brgy" class="rbim-error">{{ errors.intend_to_stay_brgy }}</p>
-                </div>
-                <div>
-                    <label :for="`${idPrefix}-intend_to_stay_municipality`" class="rbim-label">Municipality</label>
-                    <input
-                        :id="`${idPrefix}-intend_to_stay_municipality`"
-                        v-model="form.intend_to_stay_municipality"
-                        type="text"
-                        maxlength="45"
-                        class="rbim-input"
-                        :class="{ 'rbim-input-error': errors.intend_to_stay_municipality }"
-                        @input="errors.intend_to_stay_municipality = ''"
-                    >
-                    <p v-if="errors.intend_to_stay_municipality" class="rbim-error">{{ errors.intend_to_stay_municipality }}</p>
-                </div>
-                <div>
-                    <label :for="`${idPrefix}-intend_to_stay_province`" class="rbim-label">Province</label>
-                    <input
-                        :id="`${idPrefix}-intend_to_stay_province`"
-                        v-model="form.intend_to_stay_province"
-                        type="text"
-                        maxlength="45"
-                        class="rbim-input"
-                        :class="{ 'rbim-input-error': errors.intend_to_stay_province }"
-                        @input="errors.intend_to_stay_province = ''"
-                    >
-                    <p v-if="errors.intend_to_stay_province" class="rbim-error">{{ errors.intend_to_stay_province }}</p>
-                </div>
+                <GeographicPlaceFields
+                    v-model="place"
+                    :id-prefix="`${idPrefix}-intend`"
+                    :id-keys="{
+                        province: 'intend_to_stay_province_id',
+                        municipality: 'intend_to_stay_municipality_id',
+                        barangay: 'intend_to_stay_brgy_id',
+                    }"
+                    :name-keys="{
+                        province: 'intend_to_stay_province',
+                        municipality: 'intend_to_stay_municipality',
+                        barangay: 'intend_to_stay_brgy',
+                    }"
+                    :error-keys="{
+                        province: 'intend_to_stay_province_id',
+                        municipality: 'intend_to_stay_municipality_id',
+                        barangay: 'intend_to_stay_brgy_id',
+                    }"
+                    :errors="errors"
+                    :can-create="canCreatePlace"
+                    required
+                />
             </div>
         </div>
     </div>
 </template>
 
 <script setup>
+import { computed } from 'vue';
+import GeographicPlaceFields from '@/components/GeographicPlaceFields.vue';
+import { useAuth } from '@/composables/useAuth';
 import {
     booleanSelectValue,
     emptyChildDeath,
@@ -421,6 +407,10 @@ const props = defineProps({
         default: 'household-questions',
     },
 });
+
+const { hasPermission } = useAuth();
+const canCreatePlace = computed(() => hasPermission('household.create') || hasPermission('household.update'));
+const place = computed(() => props.form);
 
 function isYes(value) {
     return value === true || value === 'true';

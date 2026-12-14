@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ResidentManagement\Sociocivic;
 
 use App\Http\Requests\Concerns\TitleCasesAttributes;
+use App\Models\Geographic\Barangay;
 use App\Rules\ValidNcscRrn;
 use App\Rules\ValidPlaceName;
 use App\Rules\ValidSoloParentIdNumber;
@@ -20,7 +21,7 @@ class StoreSociocivicRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->mergeTitleCased(['registered_barangay_voter']);
+        $this->keepOfficialBarangayName();
         $this->nullBlankStrings([
             'registered_barangay_voter',
             'ncsc_rrn_id_number',
@@ -54,13 +55,7 @@ class StoreSociocivicRequest extends FormRequest
             'ncsc_rrn_id_number' => ['nullable', 'string', 'max:45', new ValidNcscRrn],
             'osca_id_number' => ['nullable', 'string', 'max:45'],
             'solo_parent_id_number' => ['nullable', 'string', 'max:45', new ValidSoloParentIdNumber],
-            'registered_barangay_voter' => [
-                'nullable',
-                'string',
-                'max:45',
-                Rule::notIn(['Yes', 'No']),
-                new ValidPlaceName('Registered voter barangay'),
-            ],
+            'registered_barangay_voter' => $this->registeredVoterRules(),
         ];
     }
 
@@ -78,6 +73,35 @@ class StoreSociocivicRequest extends FormRequest
     /**
      * @param  list<string>  $fields
      */
+    /**
+     * @return array<int, mixed>
+     */
+    private function registeredVoterRules(): array
+    {
+        $value = $this->input('registered_barangay_voter');
+        $rules = ['nullable', 'string', 'max:45', Rule::notIn(['Yes', 'No'])];
+
+        if (! is_string($value) || Barangay::officialName($value) === null) {
+            $rules[] = new ValidPlaceName('Registered voter barangay');
+        }
+
+        return $rules;
+    }
+
+    private function keepOfficialBarangayName(): void
+    {
+        $value = $this->input('registered_barangay_voter');
+        $official = is_string($value) ? Barangay::officialName($value) : null;
+
+        if ($official !== null) {
+            $this->merge(['registered_barangay_voter' => $official]);
+
+            return;
+        }
+
+        $this->mergeTitleCased(['registered_barangay_voter']);
+    }
+
     private function nullBlankStrings(array $fields): void
     {
         $merge = [];

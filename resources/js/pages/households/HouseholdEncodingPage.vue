@@ -211,6 +211,7 @@ function createMember(isHead) {
         enrollment_status: '',
         school_level: '',
         school_location: '',
+        school_barangay_id: null,
     };
 }
 
@@ -446,7 +447,7 @@ function validateEducation() {
                 }
 
                 if (!String(member.school_location ?? '').trim()) {
-                    errors.school_location = 'School location is required.';
+                    errors.school_location = 'School barangay is required.';
                 }
             }
         }

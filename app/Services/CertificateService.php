@@ -8,6 +8,7 @@ use App\Models\Certificate\Certificate;
 use App\Models\Certificate\TypeOfCertificate;
 use App\Models\Logs\Action;
 use App\Models\ResidentManagement\Demographic\Ethnicity;
+use App\Models\HouseholdManagement\Household;
 use App\Models\ResidentManagement\Demographic\Resident;
 use App\Models\ResidentManagement\Migration\Migration;
 use App\Models\UserManagement\User;
@@ -15,13 +16,16 @@ use App\Repositories\Interfaces\BarangayPersonnel\BarangayPersonnelRepositoryInt
 use App\Repositories\Interfaces\CertificateRepositoryInterface;
 use App\Repositories\Interfaces\Logs\AuditLogRepositoryInterface;
 use App\Repositories\Interfaces\ResidentManagement\Demographic\ResidentRepositoryInterface;
+use App\Repositories\Interfaces\ResidentManagement\Economic\EconomicRepositoryInterface;
 use App\Repositories\Interfaces\ResidentManagement\Migration\MigrationRepositoryInterface;
 use App\Repositories\Interfaces\ResidentManagement\Sociocivic\SociocivicRepositoryInterface;
 use App\Repositories\Interfaces\Setting\SettingRepositoryInterface;
 use App\Repositories\Interfaces\TypeOfCertificateRepositoryInterface;
 use App\Services\BarangayPersonnel\PunongBarangayName;
+use App\Support\CertificateRules;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -60,6 +64,9 @@ class CertificateService
         protected AuditLogRepositoryInterface $auditLogRepository,
         protected BarangayPersonnelRepositoryInterface $barangayPersonnelRepository,
         protected PunongBarangayName $punongBarangayName,
+        protected EconomicRepositoryInterface $economicRepository,
+        protected ResidentFlagService $flagService,
+        protected LowIncomeService $lowIncomeService,
     ) {}
 
     /**
@@ -79,6 +86,13 @@ class CertificateService
                     'kind' => $config['kind'] ?? null,
                     'allows_signature' => (bool) ($config['allows_signature'] ?? false),
                     'print_purpose' => (bool) ($config['print_purpose'] ?? true),
+                    'low_income_settings' => in_array($config['kind'] ?? null, ['low_income', 'low_income_amount'], true)
+                        ? [
+                            'annual_threshold' => $this->lowIncomeService->annualThreshold(),
+                            'family_size' => $this->lowIncomeService->familySize(),
+                        ]
+                        : null,
+                    'has_candidates' => $this->candidateFlag($config['kind'] ?? null) !== null,
                 ];
             })
             ->all();
@@ -91,20 +105,104 @@ class CertificateService
     {
         $type = $typeId === null ? null : $this->typeOfCertificateRepository->findById($typeId);
 
+        $type = $type instanceof TypeOfCertificate ? $type : null;
+        $candidates = array_flip($this->candidateIds($type));
+
+        // Flagged candidates first; anyone can still be picked.
         return $this->residentRepository
             ->searchByName($term, 20)
-            ->map(function (Resident $resident) use ($type): array {
-                $eligibility = $this->eligibility($resident, $type instanceof TypeOfCertificate ? $type : null);
-
-                return [
-                    'resident_id' => $resident->resident_id,
-                    'name' => $this->residentListName($resident),
-                    'eligible' => $eligibility['eligible'],
-                    'reason' => $eligibility['reason'],
-                    'warnings' => $eligibility['warnings'],
-                ];
-            })
+            ->sortBy(fn (Resident $resident): int => isset($candidates[(int) $resident->resident_id]) ? 0 : 1)
+            ->map(fn (Resident $resident): array => $this->residentRow($resident, $type, isset($candidates[(int) $resident->resident_id])))
+            ->values()
             ->all();
+    }
+
+    /**
+     * Flagged candidates for the Solo Parent and Low Income certificates,
+     * shown before the requester search. Not every solo parent can be
+     * identified this way, so the search stays open to everyone.
+     *
+     * @return array{label: ?string, residents: list<array<string, mixed>>}
+     */
+    public function candidates(?int $typeId): array
+    {
+        $type = $this->findType($typeId);
+        $label = $this->candidateFlag($this->kind($type));
+
+        if ($label === null) {
+            return ['label' => null, 'residents' => []];
+        }
+
+        $ids = array_slice($this->candidateIds($type), 0, 30);
+
+        $residents = Resident::query()
+            ->with('status')
+            ->whereIn('resident_id', $ids)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get()
+            ->map(fn (Resident $resident): array => $this->residentRow($resident, $type, true))
+            ->values()
+            ->all();
+
+        return ['label' => self::candidateLabel($label), 'residents' => $residents];
+    }
+
+    private function candidateFlag(mixed $kind): ?string
+    {
+        return match ($kind) {
+            'solo_parent' => ResidentFlagService::SOLO_PARENT_CANDIDATE,
+            default => null,
+        };
+    }
+
+    private static function candidateLabel(string $flag): string
+    {
+        return ResidentFlagService::TYPES[$flag]['label'];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function candidateIds(?TypeOfCertificate $type): array
+    {
+        return match ($this->candidateFlag($this->kind($type))) {
+            ResidentFlagService::SOLO_PARENT_CANDIDATE => $this->flagService->residentIds(ResidentFlagService::SOLO_PARENT_CANDIDATE),
+            default => [],
+        };
+    }
+
+    /**
+     * One requester row with its eligibility for the given certificate type.
+     *
+     * @return array<string, mixed>
+     */
+    public function residentRow(Resident $resident, ?TypeOfCertificate $type = null, ?bool $isCandidate = null): array
+    {
+        $eligibility = $this->eligibility($resident, $type);
+        $flag = $this->candidateFlag($this->kind($type));
+        $isCandidate ??= $flag !== null && in_array((int) $resident->resident_id, $this->candidateIds($type), true);
+
+        return [
+            'resident_id' => $resident->resident_id,
+            'candidate' => $flag !== null && $isCandidate ? self::candidateLabel($flag) : null,
+            'name' => $this->residentListName($resident),
+            'eligible' => $eligibility['eligible'],
+            'reason' => $eligibility['reason'],
+            'warnings' => $eligibility['warnings'],
+            'missing_records' => $eligibility['missing_records'],
+            'requires_representative' => $eligibility['requires_representative'],
+            'requires_verifier' => $eligibility['requires_verifier'],
+            'is_minor' => $eligibility['is_minor'],
+            'resident_since_year' => $eligibility['resident_since_year'],
+        ];
+    }
+
+    public function findType(?int $typeId): ?TypeOfCertificate
+    {
+        $type = $typeId === null ? null : $this->typeOfCertificateRepository->findById($typeId);
+
+        return $type instanceof TypeOfCertificate ? $type : null;
     }
 
     /**
@@ -176,6 +274,9 @@ class CertificateService
                 'solo_parent_president_address' => $certificate->soloParent?->president_address,
                 'solo_parent_neighbor_name' => $certificate->soloParent?->neighbor_name,
                 'solo_parent_neighbor_address' => $certificate->soloParent?->neighbor_address,
+                'solo_parent_supporting_document' => $certificate->soloParent?->supportingDocument?->supporting_document_name,
+                'family_size' => $certificate->lowIncome?->family_size,
+                'dependents' => $certificate->lowIncome?->dependents?->pluck('dependent_name')->all() ?? [],
                 'solo_parent_kagawad_name' => $certificate->soloParent?->kagawad
                     ? $this->personnelPrintName($certificate->soloParent->kagawad)
                     : null,
@@ -217,74 +318,212 @@ class CertificateService
     }
 
     /**
-     * Hard blocks are resident status and a latest migration row of Transient.
-     * A missing migration row is eligible and carries a warning. A Deceased
-     * resident may receive only a Death Certificate, and a Death Certificate
-     * requires that status. The solo-parent warning is added only for an
-     * Affidavit of Solo Parent and does not block issuance.
+     * Rules come from CertificateRules. Hard blocks (status, Death/Deceased
+     * mismatch, FTJS age/citizenship/job) make the resident unselectable.
+     * Missing Migration/Economic records, a minor without representative,
+     * and a transient without verifier only block issuance until resolved.
      *
-     * @return array{eligible: bool, reason: ?string, warnings: list<string>}
+     * @return array{
+     *     eligible: bool,
+     *     reason: ?string,
+     *     warnings: list<string>,
+     *     missing_records: list<string>,
+     *     requires_representative: bool,
+     *     requires_verifier: bool,
+     *     is_minor: bool,
+     *     is_transient: bool
+     * }
      */
     public function eligibility(Resident $resident, ?TypeOfCertificate $type = null): array
     {
-        $resident->loadMissing('status');
-        $statusName = trim((string) ($resident->status?->resident_status ?? ''));
-        $statusKey = mb_strtolower($statusName);
-        $isDeceased = $statusKey === 'deceased';
-        $isDeath = $this->kind($type) === 'death';
+        $resident->loadMissing(['status', 'nationality']);
+        $kind = $this->kind($type);
+        $residentId = (int) $resident->resident_id;
+        $migration = $this->migrationRepository->latestForResident($residentId);
+        $economic = $this->economicRepository->findByResidentId($residentId);
 
-        if ($isDeceased && ! $isDeath) {
-            return [
-                'eligible' => false,
-                'reason' => 'A deceased resident can only be issued a Death Certificate.',
-                'warnings' => [],
-            ];
-        }
+        $rules = CertificateRules::evaluate([
+            'kind' => $kind,
+            'status' => (string) ($resident->status?->resident_status ?? ''),
+            'age' => $resident->age(),
+            'nationality' => $resident->nationality?->nationality,
+            'has_migration' => $migration instanceof Migration,
+            'is_transient' => $migration instanceof Migration && $this->isTransient($migration),
+            'has_economic' => $economic !== null,
+            'is_verified' => $resident->isVerified(),
+            'source_of_income' => $economic?->sourceOfIncome?->source_of_income,
+            'work_status' => $economic?->statusOfWorkBusiness?->status_of_work_business,
+            'monthly_income' => $economic?->monthly_income,
+        ]);
 
-        if ($isDeath && ! $isDeceased) {
-            return [
-                'eligible' => false,
-                'reason' => 'A Death Certificate can only be issued when the resident status is Deceased.',
-                'warnings' => [],
-            ];
-        }
-
-        if (! $isDeceased && $statusKey !== 'active') {
-            $label = $statusName !== '' ? $statusName : 'unknown';
-
-            return [
-                'eligible' => false,
-                'reason' => "Resident status is {$label}.",
-                'warnings' => [],
-            ];
-        }
-
-        $migration = $this->migrationRepository->latestForResident((int) $resident->resident_id);
         $warnings = [];
 
-        if (! $migration instanceof Migration) {
-            $warnings[] = self::MISSING_MIGRATION_WARNING;
-        } elseif ($this->isTransient($migration)) {
-            return [
-                'eligible' => false,
-                'reason' => 'Transient residents are not eligible for certificates.',
-                'warnings' => [],
-            ];
-        }
+        if ($rules['eligible']) {
+            if (! $migration instanceof Migration && ! in_array('migration', $rules['missing_records'], true) && $kind !== 'death') {
+                $warnings[] = self::MISSING_MIGRATION_WARNING;
+            }
 
-        if ($this->kind($type) === 'solo_parent') {
-            $sociocivic = $this->sociocivicRepository->findByResidentId((int) $resident->resident_id);
-            $soloParent = mb_strtolower(trim((string) ($sociocivic?->soloParentStatus?->solo_parent_status ?? '')));
+            if ($kind === 'solo_parent') {
+                $sociocivic = $this->sociocivicRepository->findByResidentId($residentId);
+                $soloParent = mb_strtolower(trim((string) ($sociocivic?->soloParentStatus?->solo_parent_status ?? '')));
 
-            if ($sociocivic !== null && $soloParent === 'non-solo parent') {
-                $warnings[] = self::NON_SOLO_PARENT_WARNING;
+                if ($sociocivic !== null && $soloParent === 'non-solo parent') {
+                    $warnings[] = self::NON_SOLO_PARENT_WARNING;
+                }
             }
         }
 
+        $isLowIncome = in_array($kind, ['low_income', 'low_income_amount'], true);
+
         return [
-            'eligible' => true,
-            'reason' => null,
+            'eligible' => $rules['eligible'],
+            'reason' => $rules['reason'],
             'warnings' => $warnings,
+            'missing_records' => $rules['missing_records'],
+            'requires_representative' => $rules['requires_representative'],
+            'requires_verifier' => $rules['requires_verifier'],
+            'is_minor' => $rules['is_minor'],
+            'is_transient' => $rules['is_transient'],
+            'resident_since_year' => $isLowIncome ? $this->residentSinceYear($migration) : null,
+        ];
+    }
+
+    /**
+     * The year the resident began living in the barangay, from the
+     * Migration record's date of transfer (the birth date for residents
+     * living here since birth).
+     */
+    private function residentSinceYear(?Migration $migration): ?int
+    {
+        $date = $migration?->date_of_transfer_in_brgy;
+
+        return $date === null ? null : (int) $date->year;
+    }
+
+    /**
+     * Registered residents who may act as representative or transient
+     * verifier for the owner: active members of the owner's household,
+     * then active residents of other households in the same clan.
+     *
+     * @return array{household: list<array<string, mixed>>, clan: list<array<string, mixed>>, clan_name: ?string}
+     */
+    public function relatedResidents(Resident $owner, ?string $search = null): array
+    {
+        $owner->loadMissing(['household.clan', 'clan']);
+
+        return $this->relatedToHousehold(
+            (int) $owner->household_id,
+            $this->clanIdOf($owner),
+            $owner->household?->clan?->clan_name ?? $owner->clan?->clan_name,
+            (int) $owner->resident_id,
+            $search,
+        );
+    }
+
+    /**
+     * Same lists for someone not registered yet: active members of the
+     * claimed household, then active residents of other households in its
+     * clan.
+     *
+     * @return array{household: list<array<string, mixed>>, clan: list<array<string, mixed>>, clan_name: ?string}
+     */
+    public function relatedResidentsOfHousehold(Household $household, ?int $excludeResidentId = null, ?string $search = null): array
+    {
+        $household->loadMissing('clan');
+
+        return $this->relatedToHousehold(
+            (int) $household->household_id,
+            $household->clan_id === null ? null : (int) $household->clan_id,
+            $household->clan?->clan_name,
+            $excludeResidentId,
+            $search,
+        );
+    }
+
+    /**
+     * Active residents of a clan, for a head whose household is not saved yet.
+     *
+     * @return array{household: list<array<string, mixed>>, clan: list<array<string, mixed>>, clan_name: ?string}
+     */
+    public function relatedResidentsOfClan(int $clanId, ?int $excludeResidentId = null, ?string $search = null): array
+    {
+        $clanName = DB::table('clan')->where('clan_id', $clanId)->value('clan_name');
+
+        return $this->relatedToHousehold(0, $clanId, $clanName, $excludeResidentId, $search);
+    }
+
+    /**
+     * The picked resident, only if they are an active member of the clan.
+     */
+    public function findRelatedToClan(int $clanId, int $residentId, ?int $excludeResidentId = null): ?Resident
+    {
+        return $this->relatedQuery($excludeResidentId)
+            ->where('resident_id', $residentId)
+            ->where(function ($query) use ($clanId) {
+                $query->whereHas('household', fn ($related) => $related->where('clan_id', $clanId))
+                    ->orWhere('clan_id', $clanId);
+            })
+            ->first();
+    }
+
+    /**
+     * The picked resident, only if they are an active member of the household
+     * or of another household in its clan.
+     */
+    public function findRelatedToHousehold(Household $household, int $residentId, ?int $excludeResidentId = null): ?Resident
+    {
+        $clanId = $household->clan_id === null ? null : (int) $household->clan_id;
+
+        return $this->relatedQuery($excludeResidentId)
+            ->where('resident_id', $residentId)
+            ->where(function ($query) use ($household, $clanId) {
+                $query->where('household_id', $household->household_id);
+
+                if ($clanId !== null) {
+                    $query->orWhereHas('household', fn ($related) => $related->where('clan_id', $clanId))
+                        ->orWhere('clan_id', $clanId);
+                }
+            })
+            ->first();
+    }
+
+    /**
+     * @return array{household: list<array<string, mixed>>, clan: list<array<string, mixed>>, clan_name: ?string}
+     */
+    private function relatedToHousehold(int $householdId, ?int $clanId, mixed $clanName, ?int $excludeResidentId, ?string $search): array
+    {
+        $like = $search !== null && trim($search) !== ''
+            ? '%'.mb_strtolower(trim($search)).'%'
+            : null;
+
+        $household = $this->relatedQuery($excludeResidentId)
+            ->where('household_id', $householdId)
+            ->get();
+
+        $clan = collect();
+
+        if ($clanId !== null) {
+            $clan = $this->relatedQuery($excludeResidentId)
+                ->where('household_id', '!=', $householdId)
+                ->where(function ($query) use ($clanId) {
+                    $query->whereHas('household', fn ($related) => $related->where('clan_id', $clanId))
+                        ->orWhere('clan_id', $clanId);
+                })
+                ->when($like !== null, function ($query) use ($like) {
+                    $query->where(function ($inner) use ($like) {
+                        $inner->whereRaw('LOWER(first_name) LIKE ?', [$like])
+                            ->orWhereRaw("LOWER(COALESCE(middle_name, '')) LIKE ?", [$like])
+                            ->orWhereRaw('LOWER(last_name) LIKE ?', [$like]);
+                    });
+                })
+                ->limit(30)
+                ->get();
+        }
+
+        return [
+            'household' => $household->map(fn (Resident $resident) => $this->relatedRow($resident, 'household'))->values()->all(),
+            'clan' => $clan->map(fn (Resident $resident) => $this->relatedRow($resident, 'clan'))->values()->all(),
+            'clan_name' => $clanName !== null ? (string) $clanName : null,
         ];
     }
 
@@ -313,7 +552,7 @@ class CertificateService
 
         $issuedAt = now();
         $issuer?->loadMissing('personnel.position');
-        $details = $this->certificateDetails($input, $type);
+        $details = $this->certificateDetails($input, $type, owner: $resident);
         $embedSignature = false;
         $document = $this->buildDocument(
             $type,
@@ -330,6 +569,12 @@ class CertificateService
             'eligible' => $eligibility['eligible'],
             'reason' => $eligibility['reason'],
             'warnings' => $warnings,
+            'missing_records' => $eligibility['missing_records'],
+            'requires_representative' => $eligibility['requires_representative'],
+            'requires_verifier' => $eligibility['requires_verifier'],
+            'is_minor' => $eligibility['is_minor'],
+            'resident_since_year' => $eligibility['resident_since_year'],
+            'income_assessment' => $details['low_income_assessment'] ?? null,
             'issue_block' => $this->issuerBlock($issuer),
             'document' => $document,
         ];
@@ -354,6 +599,8 @@ class CertificateService
             ]);
         }
 
+        $this->assertIssuable($eligibility, $input);
+
         $issuer->loadMissing('personnel.position');
 
         if ($issuer->personnel_id === null || $issuer->personnel === null) {
@@ -366,7 +613,7 @@ class CertificateService
         $this->assertSignatureAllowed($type, $attachSignature);
         $signature = $this->signatureChoice($attachSignature);
 
-        $details = $this->certificateDetails($input, $type, requireOfficials: true);
+        $details = $this->certificateDetails($input, $type, requireOfficials: true, owner: $resident, strict: true, verifier: $eligibility['requires_verifier']);
         $overrides = $this->overrides($input);
         $issuedAt = now();
         $captain = $this->activePunongBarangay();
@@ -443,7 +690,9 @@ class CertificateService
             ]);
         }
 
-        $eligibility = $this->eligibility($resident, $type);
+        // Revisions keep the original issuance rules: only the status and
+        // Death/Deceased checks apply, so older certificates can be reprinted.
+        $eligibility = $this->eligibility($resident, $this->kind($type) === 'death' ? $type : null);
 
         if (! $eligibility['eligible']) {
             throw ValidationException::withMessages([
@@ -455,7 +704,7 @@ class CertificateService
         $attachSignature = (bool) ($input['attach_pb_signature'] ?? false);
         $this->assertSignatureAllowed($type, $attachSignature);
         $signature = $this->signatureChoice($attachSignature);
-        $details = $this->certificateDetails($input, $type, requireOfficials: true);
+        $details = $this->certificateDetails($input, $type, requireOfficials: true, owner: $resident, strict: true, verifier: $certificate->verifier_resident_id !== null);
         $overrides = $this->overrides($input);
         $issuedAt = $certificate->date_of_issue ?? now();
 
@@ -580,6 +829,132 @@ class CertificateService
         return $resident;
     }
 
+    /**
+     * Blocks issuance until missing records, a minor's representative, and a
+     * transient's verifier are in place. Field formats are checked by the
+     * form request; this covers what depends on the resident's records.
+     *
+     * @param  array{missing_records: list<string>, requires_representative: bool, requires_verifier: bool, is_minor?: bool}  $eligibility
+     * @param  array<string, mixed>  $input
+     */
+    private function assertIssuable(array $eligibility, array $input): void
+    {
+        $labels = ['demographics' => 'date of birth and nationality (Demographics)', 'migration' => 'Migration', 'economic' => 'Economic'];
+        $missing = array_map(fn (string $section) => $labels[$section] ?? $section, $eligibility['missing_records']);
+
+        if ($missing !== []) {
+            throw ValidationException::withMessages([
+                'resident_id' => 'Add the resident\'s '.implode(' and ', $missing).' record before issuing this certificate.',
+            ]);
+        }
+
+        if ($eligibility['requires_representative'] && ! (bool) ($input['representative_requested'] ?? false)) {
+            throw ValidationException::withMessages([
+                'representative_requested' => ($eligibility['is_minor'] ?? false)
+                    ? 'A resident under 18 needs a representative for this certificate.'
+                    : 'This certificate must be requested by a representative.',
+            ]);
+        }
+
+        if (! $eligibility['requires_verifier']) {
+            return;
+        }
+
+        $errors = [];
+
+        if (empty($input['verifier_resident_id'])) {
+            $errors['verifier_resident_id'] = 'Pick a verifier from the transient resident\'s household or clan members.';
+        }
+
+        if ($this->blankToNull($input['verifier_id_type'] ?? null) === null) {
+            $errors['verifier_id_type'] = 'Enter the verifier\'s ID type.';
+        }
+
+        if ($this->blankToNull($input['verifier_id_number'] ?? null) === null) {
+            $errors['verifier_id_number'] = 'Enter the verifier\'s ID number.';
+        }
+
+        if (! (bool) ($input['verifier_letter_presented'] ?? false)) {
+            $errors['verifier_letter_presented'] = 'Confirm that the verifier\'s signed letter was presented.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * The picked resident, only if it is in the owner's household or clan.
+     */
+    private function mappedResident(?Resident $owner, mixed $residentId): ?Resident
+    {
+        if (! $owner instanceof Resident || ! is_numeric($residentId) || (int) $residentId <= 0) {
+            return null;
+        }
+
+        $id = (int) $residentId;
+        $owner->loadMissing(['household', 'clan']);
+        $clanId = $this->clanIdOf($owner);
+
+        return $this->relatedQuery((int) $owner->resident_id)
+            ->where('resident_id', $id)
+            ->where(function ($query) use ($owner, $clanId) {
+                $query->where('household_id', $owner->household_id);
+
+                if ($clanId !== null) {
+                    $query->orWhereHas('household', fn ($household) => $household->where('clan_id', $clanId))
+                        ->orWhere('clan_id', $clanId);
+                }
+            })
+            ->first();
+    }
+
+    private function clanIdOf(Resident $owner): ?int
+    {
+        $clanId = $owner->household?->clan_id ?? $owner->clan_id;
+
+        return $clanId === null ? null : (int) $clanId;
+    }
+
+    /**
+     * @return Builder<Resident>
+     */
+    private function relatedQuery(?int $excludeResidentId): Builder
+    {
+        return Resident::query()
+            ->with(['sex', 'relationshipToHouseholdHead', 'nameSuffix'])
+            ->when($excludeResidentId !== null, fn ($query) => $query->where('resident_id', '!=', $excludeResidentId))
+            ->whereHas('status', fn ($status) => $status->whereRaw('LOWER(resident_status) = ?', ['active']))
+            ->orderBy('last_name')
+            ->orderBy('first_name');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function relatedRow(Resident $resident, string $scope): array
+    {
+        return [
+            'resident_id' => (int) $resident->resident_id,
+            'name' => $this->titleCase($this->personName($resident)),
+            'list_name' => $this->residentListName($resident),
+            'age' => $resident->age(),
+            'is_verified' => $resident->isVerified(),
+            'relationship_to_hh' => $resident->relationshipToHouseholdHead?->relationship_to_hh,
+            'pronouns' => $this->pronounsFor($resident),
+            'scope' => $scope,
+        ];
+    }
+
+    private function pronounsFor(Resident $resident): string
+    {
+        return match (mb_strtolower(trim((string) ($resident->sex?->sex ?? '')))) {
+            'male' => 'he/him/his',
+            'female' => 'she/her/hers',
+            default => 'they/them/their',
+        };
+    }
+
     private function isTransient(Migration $migration): bool
     {
         $typeName = mb_strtolower(trim((string) ($migration->residentType?->resident_type ?? '')));
@@ -651,11 +1026,18 @@ class CertificateService
      *     solo_parent: ?array<string, mixed>
      * }
      */
-    private function certificateDetails(array $input, TypeOfCertificate $type, bool $requireOfficials = false): array
-    {
+    private function certificateDetails(
+        array $input,
+        TypeOfCertificate $type,
+        bool $requireOfficials = false,
+        ?Resident $owner = null,
+        bool $strict = false,
+        bool $verifier = false,
+    ): array {
         $kind = $this->kind($type);
         $requested = (bool) ($input['representative_requested'] ?? false);
         $representativeName = null;
+        $representativeId = null;
         $relationship = null;
         $pronouns = null;
 
@@ -666,6 +1048,66 @@ class CertificateService
             $relationship = $relationship !== '' ? $relationship : null;
             $pronouns = $this->blankToNull(isset($input['representative_pronouns']) ? (string) $input['representative_pronouns'] : null);
             $pronouns = $pronouns === null ? null : mb_strtolower($pronouns, 'UTF-8');
+
+            $mapped = $this->mappedResident($owner, $input['representative_resident_id'] ?? null);
+
+            if ($strict && $mapped instanceof Resident && ($mapped->age() ?? 0) < CertificateRules::ADULT_AGE) {
+                throw ValidationException::withMessages([
+                    'representative_resident_id' => 'The representative must be 18 years old or above.',
+                ]);
+            }
+
+            if ($strict && $mapped instanceof Resident && ! $mapped->isVerified()) {
+                throw ValidationException::withMessages([
+                    'representative_resident_id' => 'The representative must be a verified resident.',
+                ]);
+            }
+
+            if ($mapped instanceof Resident) {
+                $representativeId = (int) $mapped->resident_id;
+                $representativeName = $this->titleCase($this->personName($mapped));
+                $pronouns ??= $this->pronounsFor($mapped);
+            } elseif ($strict && ! empty($input['representative_resident_id'])) {
+                throw ValidationException::withMessages([
+                    'representative_resident_id' => 'Pick the representative from the requester\'s household or clan members.',
+                ]);
+            }
+        }
+
+        $verifierDetails = [
+            'verifier_resident_id' => null,
+            'verifier_id_type' => null,
+            'verifier_id_number' => null,
+            'verifier_letter_presented' => 0,
+        ];
+
+        if ($verifier) {
+            $verifierResident = $this->mappedResident($owner, $input['verifier_resident_id'] ?? null);
+
+            if ($strict && ! $verifierResident instanceof Resident) {
+                throw ValidationException::withMessages([
+                    'verifier_resident_id' => 'Pick the verifier from the requester\'s household or clan members.',
+                ]);
+            }
+
+            if ($strict && $verifierResident instanceof Resident && ($verifierResident->age() ?? 0) < CertificateRules::ADULT_AGE) {
+                throw ValidationException::withMessages([
+                    'verifier_resident_id' => 'The verifier must be 18 years old or above.',
+                ]);
+            }
+
+            if ($strict && $verifierResident instanceof Resident && ! $verifierResident->isVerified()) {
+                throw ValidationException::withMessages([
+                    'verifier_resident_id' => 'The verifier must be a verified resident.',
+                ]);
+            }
+
+            $verifierDetails = [
+                'verifier_resident_id' => $verifierResident instanceof Resident ? (int) $verifierResident->resident_id : null,
+                'verifier_id_type' => $this->blankToNull($input['verifier_id_type'] ?? null),
+                'verifier_id_number' => $this->blankToNull($input['verifier_id_number'] ?? null),
+                'verifier_letter_presented' => (bool) ($input['verifier_letter_presented'] ?? false) ? 1 : 0,
+            ];
         }
 
         $dateOfDeath = null;
@@ -685,10 +1127,23 @@ class CertificateService
         }
 
         $includeIncome = $kind === 'low_income_amount';
+        $isLowIncome = in_array($kind, ['low_income', 'low_income_amount'], true);
         $amount = null;
+        $dependents = [];
+        $assessment = null;
 
-        if ($includeIncome && isset($input['stated_income_amount']) && $input['stated_income_amount'] !== null && $input['stated_income_amount'] !== '') {
-            $amount = number_format((float) $input['stated_income_amount'], 2, '.', '');
+        if ($isLowIncome && $owner instanceof Resident) {
+            $dependents = $this->lowIncomeDependents($input, $owner, $strict);
+            $assessment = $this->lowIncomeService->assessFor(
+                $this->monthlyIncomeOf($owner),
+                count($dependents),
+            );
+        }
+
+        // The printed threshold is the Settings threshold scaled to the
+        // applicant's family size (the applicant plus dependents).
+        if ($includeIncome && $assessment !== null) {
+            $amount = number_format($assessment['family_threshold'], 2, '.', '');
         }
 
         $needsSince = $kind === 'low_income' && ! $includeIncome;
@@ -697,6 +1152,11 @@ class CertificateService
 
         if ($needsSince && isset($input['resident_since_year']) && $input['resident_since_year'] !== null && $input['resident_since_year'] !== '') {
             $sinceYear = (int) $input['resident_since_year'];
+        }
+
+        // The Migration record is the source of truth for residency.
+        if ($needsSince && $owner instanceof Resident) {
+            $sinceYear = $this->residentSinceYear($this->migrationRepository->latestForResident((int) $owner->resident_id)) ?? $sinceYear;
         }
 
         $civilStatus = null;
@@ -709,8 +1169,10 @@ class CertificateService
         return [
             'purpose_of_request' => $this->titleCase((string) $input['purpose_of_request']),
             'representative_name' => $representativeName,
+            'representative_resident_id' => $representativeId,
             'representative_relationship' => $relationship,
             'representative_pronouns' => $pronouns,
+            ...$verifierDetails,
             'date_of_death' => $dateOfDeath,
             'include_income_amount' => $includeIncome ? 1 : 0,
             'stated_income_amount' => $includeIncome ? $amount : null,
@@ -720,7 +1182,117 @@ class CertificateService
             'resident_since_year' => $sinceYear,
             'stated_civil_status' => $civilStatus,
             'solo_parent' => $kind === 'solo_parent' ? $this->soloParentDetails($input, $requireOfficials) : null,
+            'low_income_dependents' => $dependents,
+            'low_income_assessment' => $assessment,
         ];
+    }
+
+    /**
+     * The applicant's monthly income from their Economic record.
+     */
+    private function monthlyIncomeOf(Resident $resident): ?float
+    {
+        $income = $this->economicRepository->findByResidentId((int) $resident->resident_id)?->monthly_income;
+
+        return is_numeric($income) ? (float) $income : null;
+    }
+
+    /**
+     * Dependents named on a Low Income certificate: active members of the
+     * applicant's household picked from the list, or people typed in who
+     * are not household members or residents.
+     *
+     * @param  array<string, mixed>  $input
+     * @return list<array{resident_id: ?int, dependent_name: string}>
+     */
+    private function lowIncomeDependents(array $input, Resident $owner, bool $strict): array
+    {
+        $rows = is_array($input['dependents'] ?? null) ? $input['dependents'] : [];
+        $members = collect($this->householdMembers($owner))->keyBy('resident_id');
+        $dependents = [];
+        $seen = [];
+
+        foreach ($rows as $index => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $residentId = is_numeric($row['resident_id'] ?? null) && (int) $row['resident_id'] > 0 ? (int) $row['resident_id'] : null;
+            $name = $this->blankToNull(isset($row['dependent_name']) ? (string) $row['dependent_name'] : null);
+
+            if ($residentId !== null) {
+                $member = $members->get($residentId);
+
+                if ($member === null) {
+                    if ($strict) {
+                        throw ValidationException::withMessages([
+                            "dependents.{$index}.resident_id" => 'Pick the dependent from the applicant\'s household members, or type the name of someone outside the household.',
+                        ]);
+                    }
+
+                    continue;
+                }
+
+                $name = $member['name'];
+            }
+
+            if ($name === null) {
+                continue;
+            }
+
+            $key = $residentId !== null ? 'id:'.$residentId : 'name:'.mb_strtolower($name);
+
+            if (isset($seen[$key])) {
+                if ($strict) {
+                    throw ValidationException::withMessages([
+                        "dependents.{$index}.dependent_name" => 'Each dependent can only be listed once.',
+                    ]);
+                }
+
+                continue;
+            }
+
+            $seen[$key] = true;
+            $dependents[] = [
+                'resident_id' => $residentId,
+                'dependent_name' => $this->titleCase($name),
+            ];
+        }
+
+        return $dependents;
+    }
+
+    /**
+     * Active members of the resident's household, except the resident, for
+     * the Low Income dependents list.
+     *
+     * @return list<array{resident_id: int, name: string, label: string}>
+     */
+    private function householdMembers(Resident $resident): array
+    {
+        $householdId = (int) ($resident->household_id ?? 0);
+
+        if ($householdId === 0) {
+            return [];
+        }
+
+        return $this->relatedQuery((int) $resident->resident_id)
+            ->where('household_id', $householdId)
+            ->get()
+            ->map(function (Resident $member): array {
+                $name = $this->titleCase($this->personName($member));
+                $relationship = trim((string) ($member->relationshipToHouseholdHead?->relationship_to_hh ?? ''));
+                $age = $member->age();
+                $detail = collect([$relationship, $age === null ? null : $age.' yrs'])->filter()->implode(' · ');
+
+                return [
+                    'resident_id' => (int) $member->resident_id,
+                    'name' => $name,
+                    'label' => $detail === '' ? $name : $name.' ('.$detail.')',
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
@@ -742,7 +1314,9 @@ class CertificateService
 
         $lowIncome = null;
 
-        if (($details['include_income_amount'] ?? 0) === 1 || $details['resident_since_year'] !== null) {
+        $assessment = $details['low_income_assessment'] ?? null;
+
+        if (($details['include_income_amount'] ?? 0) === 1 || $details['resident_since_year'] !== null || $assessment !== null) {
             $since = $details['resident_since_year'] !== null
                 ? sprintf('%04d-01-01', (int) $details['resident_since_year'])
                 : null;
@@ -750,6 +1324,9 @@ class CertificateService
                 'include_income_amount' => (int) ($details['include_income_amount'] ?? 0),
                 'stated_income_amount' => $details['stated_income_amount'],
                 'resident_since' => $since,
+                'family_size' => $assessment['family_size'] ?? null,
+                'annual_income' => $assessment !== null ? number_format($assessment['annual_income'], 2, '.', '') : null,
+                'dependents' => $details['low_income_dependents'] ?? [],
             ];
         }
 
@@ -758,6 +1335,11 @@ class CertificateService
             'representative_name' => $details['representative_name'],
             'representative_relationship' => $details['representative_relationship'],
             'representative_pronouns' => $details['representative_pronouns'] ?? null,
+            'representative_resident_id' => $details['representative_resident_id'] ?? null,
+            'verifier_resident_id' => $details['verifier_resident_id'] ?? null,
+            'verifier_id_type' => $details['verifier_id_type'] ?? null,
+            'verifier_id_number' => $details['verifier_id_number'] ?? null,
+            'verifier_letter_presented' => (int) ($details['verifier_letter_presented'] ?? 0),
             'death' => $death,
             'low_income' => $lowIncome,
             'solo_parent' => $details['solo_parent'],
@@ -815,6 +1397,9 @@ class CertificateService
             'neighbor_address' => Str::squish((string) ($input['solo_parent_neighbor_address'] ?? '')),
             'social_service_kagawad_id' => $officials['social_service_kagawad_id'],
             'kagawad_name' => $officials['kagawad_name'] ?? '',
+            'supporting_document_id' => is_numeric($input['solo_parent_supporting_document_id'] ?? null) && (int) $input['solo_parent_supporting_document_id'] > 0
+                ? (int) $input['solo_parent_supporting_document_id']
+                : null,
             'children' => $children,
         ];
     }
@@ -870,7 +1455,7 @@ class CertificateService
     private function auditFieldChanges(Certificate $certificate, array $details, User $editor): void
     {
         foreach ($details as $field => $newValue) {
-            if ($field === 'solo_parent') {
+            if ($field === 'solo_parent' || is_array($newValue) || str_starts_with($field, 'low_income_')) {
                 continue;
             }
 
@@ -1149,6 +1734,7 @@ class CertificateService
                 'solo_parent_circumstance' => $this->soloCircumstanceSuggestion($resident),
                 'solo_parent_officials' => $this->kind($type) === 'solo_parent' ? $this->soloParentOfficialNames() : null,
                 'household_children' => $this->kind($type) === 'solo_parent' ? $this->householdChildren($resident) : [],
+                'household_members' => in_array($this->kind($type), ['low_income', 'low_income_amount'], true) ? $this->householdMembers($resident) : [],
             ],
             'fields' => [
                 'resident_name' => $residentName,

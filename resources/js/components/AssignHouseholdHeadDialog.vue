@@ -36,12 +36,31 @@
                         </label>
                         <select id="assign-new-head" v-model="selectedHeadId" class="rbim-input">
                             <option value="">Select household member</option>
-                            <option v-for="member in candidates" :key="member.resident_id" :value="member.resident_id">
-                                {{ member.full_name }}
+                            <option
+                                v-for="member in candidates"
+                                :key="member.resident_id"
+                                :value="member.resident_id"
+                                :disabled="member.is_verified === false"
+                            >
+                                {{ candidateLabel(member) }}
                             </option>
                         </select>
+                        <p class="rbim-hint">The new head must be an active, verified resident aged 15 or older.</p>
                     </div>
-                    <div>
+                    <div v-if="needsSupportingDocument">
+                        <SupportingDocumentField
+                            v-model="supportingDocumentId"
+                            v-model:document-label="supportingDocumentLabel"
+                            input-id="assign-supporting-document"
+                            placeholder="Search a document, for example Last Will and Testament"
+                            hint="Required because the new head is not related to the household (non-relative, boarder or domestic helper). Choose Add if it is not listed."
+                            required
+                        />
+                    </div>
+                    <p v-if="formerHeadDeceased" class="rbim-hint">
+                        The former head is recorded as deceased, so their relationship to the new head is filled in automatically.
+                    </p>
+                    <div v-else>
                         <label for="assign-former-relationship" class="rbim-label">
                             Former head's relationship to the new household head<span class="rbim-required" aria-hidden="true">*</span>
                         </label>
@@ -74,7 +93,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import SupportingDocumentField from '@/components/SupportingDocumentField.vue';
 import { HEAD_RELATIONSHIP_ID } from '@/utils/residentForm';
+
+/** Non-relative, Boarder, Domestic Helper (relationship_to_hh ids). */
+const NON_RELATIVE_IDS = [20, 21, 22];
 
 const props = defineProps({
     open: {
@@ -89,12 +112,39 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    /** The former head is being marked Deceased: their relationship is inferred. */
+    formerHeadDeceased: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['confirm', 'cancel']);
 
 const selectedHeadId = ref('');
 const selectedRelationshipId = ref('');
+const supportingDocumentId = ref(null);
+const supportingDocumentLabel = ref('');
+
+const selectedHead = computed(() => props.candidates
+    .find((member) => Number(member.resident_id) === Number(selectedHeadId.value)) ?? null);
+const needsSupportingDocument = computed(() => (
+    NON_RELATIVE_IDS.includes(Number(selectedHead.value?.relationship_to_hh_id))
+));
+
+function candidateLabel(member) {
+    const parts = [member.full_name];
+
+    if (member.relationship_to_hh) {
+        parts.push(`(${member.relationship_to_hh})`);
+    }
+
+    if (member.is_verified === false) {
+        parts.push('- not verified');
+    }
+
+    return parts.join(' ');
+}
 
 const relationshipOptions = computed(() => (
     props.relationships.filter((option) => Number(option.id) !== HEAD_RELATIONSHIP_ID)
@@ -103,13 +153,17 @@ const relationshipOptions = computed(() => (
 const canConfirm = computed(() => (
     props.candidates.length > 0
     && selectedHeadId.value !== ''
-    && selectedRelationshipId.value !== ''
+    && selectedHead.value?.is_verified !== false
+    && (props.formerHeadDeceased || selectedRelationshipId.value !== '')
+    && (!needsSupportingDocument.value || Boolean(supportingDocumentId.value))
 ));
 
 watch(() => props.open, (open) => {
     if (open) {
         selectedHeadId.value = '';
         selectedRelationshipId.value = '';
+        supportingDocumentId.value = null;
+        supportingDocumentLabel.value = '';
     }
 });
 
@@ -120,7 +174,8 @@ function confirm() {
 
     emit('confirm', {
         new_head_resident_id: Number(selectedHeadId.value),
-        former_head_relationship_to_hh_id: Number(selectedRelationshipId.value),
+        former_head_relationship_to_hh_id: props.formerHeadDeceased ? null : Number(selectedRelationshipId.value),
+        new_head_supporting_document_id: needsSupportingDocument.value ? Number(supportingDocumentId.value) : null,
     });
 }
 </script>

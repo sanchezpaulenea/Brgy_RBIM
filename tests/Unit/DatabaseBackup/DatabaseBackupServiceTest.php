@@ -102,6 +102,21 @@ class DatabaseBackupServiceTest extends TestCase
         $this->assertSame("O'Brien\nline", DB::table('backup_sample')->where('sample_id', 1)->value('label'));
     }
 
+    public function test_corrected_sql_restores_after_it_is_signed_again(): void
+    {
+        Storage::fake('local');
+
+        $sql = $this->service->export($this->user(), 'sql')['body'];
+        $corrected = str_replace("'secret-hash'", "'fixed-hash'", $sql);
+
+        $this->assertFalse(\App\Support\BackupSigner::isValid($corrected, (string) config('app.key')));
+
+        $signed = \App\Support\BackupSigner::sign($corrected, (string) config('app.key'));
+        $this->service->restore($this->user(), $signed);
+
+        $this->assertSame('fixed-hash', DB::table('backup_sample')->where('sample_id', 1)->value('password_hash'));
+    }
+
     public function test_backup_from_a_different_structure_is_rejected(): void
     {
         Storage::fake('local');

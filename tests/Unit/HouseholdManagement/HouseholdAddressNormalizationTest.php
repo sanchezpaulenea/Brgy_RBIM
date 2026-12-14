@@ -42,31 +42,29 @@ class HouseholdAddressNormalizationTest extends TestCase
 
         $this->invokePrepareForValidation($request);
 
-        $this->assertSame(15, $request->input('house_number'));
+        $this->assertSame('15', $request->input('house_number'));
     }
 
-    public function test_non_numeric_house_number_is_rejected_with_a_message(): void
+    public function test_imported_house_numbers_are_kept(): void
     {
-        $request = StoreHouseholdRequest::create('/api/v1/households', 'POST', [
-            'house_number' => '12A',
-        ]);
+        foreach (['12A', '106-B', '22/23', '48&90', '20,21,283', '15A'] as $value) {
+            $request = StoreHouseholdRequest::create('/api/v1/households', 'POST', [
+                'house_number' => $value,
+            ]);
 
-        $this->invokePrepareForValidation($request);
+            $this->invokePrepareForValidation($request);
 
-        $this->assertSame('12A', $request->input('house_number'));
+            $this->assertSame($value, $request->input('house_number'));
 
-        $rules = $request->rules();
-        $validator = validator(
-            ['house_number' => $request->input('house_number')],
-            ['house_number' => $rules['house_number']],
-            $request->messages(),
-        );
+            $rules = $request->rules();
+            $validator = validator(
+                ['house_number' => $request->input('house_number')],
+                ['house_number' => $rules['house_number']],
+                $request->messages(),
+            );
 
-        $this->assertTrue($validator->fails());
-        $this->assertSame(
-            'House number must contain numbers only.',
-            $validator->errors()->first('house_number'),
-        );
+            $this->assertTrue($validator->passes(), $validator->errors()->first('house_number'));
+        }
     }
 
     public function test_store_request_sets_basement_level_to_zero_when_house_has_no_basement(): void

@@ -133,6 +133,10 @@ class ResidentRepository implements ResidentRepositoryInterface
                 fn ($query) => $query->where('resident_status_id', $filters['resident_status_id']),
             )
             ->when(
+                ! empty($filters['verification_status']),
+                fn ($query) => $query->where('verification_status', $filters['verification_status']),
+            )
+            ->when(
                 array_key_exists('age_min', $filters) && $filters['age_min'] !== null && $filters['age_min'] !== '',
                 fn ($query) => $query->whereRaw(
                     'TIMESTAMPDIFF(YEAR, date_of_birth, CURDATE()) >= ?',
@@ -291,6 +295,7 @@ class ResidentRepository implements ResidentRepositoryInterface
      */
     public function create(array $attributes): Resident
     {
+        $attributes = $this->withVerificationDefaults($attributes);
         $resident = Resident::create($this->persistableAttributes($attributes, true));
 
         return $resident->load($this->defaultRelations());
@@ -308,6 +313,33 @@ class ResidentRepository implements ResidentRepositoryInterface
     }
 
     /**
+     * Residents registered in the app wait for verification. Rows loaded from
+     * SQL dumps use the column default, Verified.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function withVerificationDefaults(array $attributes): array
+    {
+        if (! Resident::verificationColumnsExist()) {
+            unset(
+                $attributes['id_type'],
+                $attributes['id_number'],
+                $attributes['verifier_resident_id'],
+                $attributes['verification_status'],
+                $attributes['verified_at'],
+                $attributes['verified_by_user_id'],
+            );
+
+            return $attributes;
+        }
+
+        $attributes['verification_status'] ??= Resident::FOR_VERIFICATION;
+
+        return $attributes;
+    }
+
+    /**
      * The resident table stores suffix_id. A blank suffix is the Not Applicable row.
      *
      * @param  array<string, mixed>  $attributes
@@ -315,6 +347,10 @@ class ResidentRepository implements ResidentRepositoryInterface
      */
     private function persistableAttributes(array $attributes, bool $requireSuffix): array
     {
+        if (! Resident::headDocumentColumnsExist()) {
+            unset($attributes['head_reason'], $attributes['head_supporting_document_id']);
+        }
+
         $hasBirthPlace = array_key_exists('birth_barangay_id', $attributes)
             || array_key_exists('birth_city_municipality_id', $attributes)
             || array_key_exists('birth_province_id', $attributes)

@@ -31,6 +31,7 @@ class IndexResidentRequest extends FormRequest
                 'integer',
                 Rule::exists('resident_status', 'resident_status_id'),
             ],
+            'verification_status' => ['sometimes', 'string', Rule::in(['Verified', 'For Verification'])],
             'age_min' => ['sometimes', 'integer', 'min:0', 'max:150'],
             'age_max' => ['sometimes', 'integer', 'min:0', 'max:150', 'gte:age_min'],
             'page' => ['sometimes', 'integer', 'min:1'],

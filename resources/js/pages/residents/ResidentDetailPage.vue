@@ -56,8 +56,18 @@
                     </div>
                 </article>
 
+                <ResidentVerificationPanel
+                    :resident="resident"
+                    :can-update="canUpdateDemographics && auth.canVerifyResidents.value"
+                    :start-editing="route.query.verify === '1'"
+                    @updated="onVerificationUpdated"
+                />
+
                 <article class="rbim-card p-6">
-                    <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Resident Information</h2>
+                    <h2 class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                        Resident Information
+                        <VerifiedBadge :verified="Boolean(resident.is_verified)" />
+                    </h2>
                     <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div v-for="field in demographicFields" :key="field.label">
                             <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ field.label }}</dt>
@@ -191,6 +201,7 @@
                             <p v-if="editErrors.resident_status_id" class="rbim-error">{{ editErrors.resident_status_id }}</p>
                             <p v-if="editErrors.new_head_resident_id" class="rbim-error">{{ editErrors.new_head_resident_id }}</p>
                             <p v-if="editErrors.former_head_relationship_to_hh_id" class="rbim-error">{{ editErrors.former_head_relationship_to_hh_id }}</p>
+                            <p v-if="editErrors.new_head_supporting_document_id" class="rbim-error">{{ editErrors.new_head_supporting_document_id }}</p>
                         </div>
                     </template>
 
@@ -355,6 +366,7 @@
             :open="assigningHead"
             :candidates="headCandidates"
             :relationships="lookups.relationship"
+            :former-head-deceased="Number(editForm.resident_status_id) === RESIDENT_STATUS.DECEASED"
             @confirm="onHeadAssigned"
             @cancel="onHeadAssignmentCancelled"
         />
@@ -381,6 +393,8 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import ResidentDemographicsFields from '@/components/ResidentDemographicsFields.vue';
 import ResidentProfilingSectionFields from '@/components/ResidentProfilingSectionFields.vue';
+import ResidentVerificationPanel from '@/components/ResidentVerificationPanel.vue';
+import VerifiedBadge from '@/components/VerifiedBadge.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useSectionTabs } from '@/composables/useSectionTabs';
 import { extractErrorMessage, extractValidationErrors } from '@/services/http';
@@ -400,6 +414,7 @@ import {
 } from '@/utils/residentForm';
 import { formatMonthYear } from '@/utils/migration';
 import { ageFromDateOfBirth } from '@/utils/format';
+import { votingLabel } from '@/utils/voting';
 import {
     educationFieldRelevance,
     canPerformCreate,
@@ -535,6 +550,7 @@ const demographicFields = computed(() => {
         { label: 'Gender', value: item.sex || '—' },
         { label: 'Date of Birth', value: item.date_of_birth || '—' },
         { label: 'Age', value: item.age ?? '—' },
+        { label: 'Voting Eligibility', value: votingLabel(item.age ?? ageFromDateOfBirth(item.date_of_birth), item.resident_status || '') },
         { label: 'Relationship to Household Head', value: item.relationship_to_hh || '—' },
         { label: 'Household', value: item.household_id || '—' },
         { label: 'Birth Barangay', value: item.birth_barangay || '—' },
@@ -688,6 +704,7 @@ function displayEducation(record) {
             fields.push(
                 { label: 'School Level', value: record.school_lvl || '—' },
                 { label: 'School Barangay', value: record.place_of_school_label || record.place_of_school_brgy || '—' },
+                { label: 'School/University', value: record.school_name || '—' },
             );
         }
     }
@@ -955,6 +972,8 @@ function startSectionEdit(key) {
             school_lvl_id: record.school_lvl_id || '',
             place_of_school_brgy_id: record.place_of_school_brgy_id || '',
             place_of_school_label: record.place_of_school_label || record.place_of_school_brgy || '',
+            school_id: record.school_id || '',
+            school_label: record.school_name || '',
         },
         economic: {
             monthly_income: record.monthly_income === undefined || record.monthly_income === null
@@ -1001,6 +1020,7 @@ function startSectionEdit(key) {
             ncsc_rrn_id_number: record.ncsc_rrn_id_number || '',
             osca_id_number: record.osca_id_number || '',
             is_registered_barangay_voter: voter.is_registered_barangay_voter,
+            registered_barangay_voter_id: '',
             registered_barangay_voter: voter.registered_barangay_voter,
         },
         migration: {
@@ -1255,6 +1275,7 @@ async function handleSave() {
             if (headReplacement.value) {
                 payload.new_head_resident_id = headReplacement.value.new_head_resident_id;
                 payload.former_head_relationship_to_hh_id = headReplacement.value.former_head_relationship_to_hh_id;
+                payload.new_head_supporting_document_id = headReplacement.value.new_head_supporting_document_id;
             }
 
             delete payload.nationality_name;
@@ -1422,6 +1443,13 @@ async function loadLookups() {
     lookups.skillType = skillType;
     location.barangay = locationProfile?.barangay ?? '';
     location.city = locationProfile?.city ?? '';
+}
+
+function onVerificationUpdated(item) {
+    if (item) {
+        resident.value = item;
+        successMessage.value = item.is_verified ? 'Resident marked as verified.' : 'Verification details saved.';
+    }
 }
 
 async function loadResident() {

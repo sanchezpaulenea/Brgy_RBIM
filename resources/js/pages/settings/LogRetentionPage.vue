@@ -8,6 +8,35 @@
                 {{ successMessage }}
             </div>
 
+            <details class="rbim-card p-5 text-sm text-slate-700">
+                <summary class="cursor-pointer font-semibold text-slate-900">How log retention and archiving work</summary>
+                <ol class="mt-3 list-decimal space-y-2 pl-5">
+                    <li>
+                        <span class="font-medium">Retention period.</span>
+                        Each log (Audit Log and User Log) keeps its records in the live list for the number of days set here (30 to 3650).
+                        Changing the period does not move or delete anything by itself.
+                    </li>
+                    <li>
+                        <span class="font-medium">Archiving.</span>
+                        Records older than the retention period become eligible. The count is shown before you archive.
+                        Archive moves them from the live log into its archive table, stamped with the date and the account that archived them.
+                        Nothing is deleted.
+                    </li>
+                    <li>
+                        <span class="font-medium">Manual, not automatic.</span>
+                        Archiving only runs when someone with permission clicks Archive. It is recorded in the Audit Log.
+                    </li>
+                    <li>
+                        <span class="font-medium">Viewing archived records.</span>
+                        Archived records stay readable in Logs: switch the source to Archive.
+                    </li>
+                    <li>
+                        <span class="font-medium">Backups.</span>
+                        Both the live and the archive tables are included in Backup and Restore.
+                    </li>
+                </ol>
+            </details>
+
             <div v-if="loading" class="rbim-card p-8 text-center text-sm text-slate-500">
                 Loading log retention...
             </div>

@@ -83,7 +83,7 @@ class AuthenticationService
             $user = $this->userRepository->findByUsername($username) ?? $user;
         }
 
-        if (! $user->userStatus->can_login) {
+        if (! $user->userStatus?->can_login) {
             $this->userLogRepository->createLog(
                 $user->user_id,
                 LoginStatus::INVALID_CREDENTIALS,

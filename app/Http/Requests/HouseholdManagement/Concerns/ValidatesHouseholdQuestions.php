@@ -13,11 +13,13 @@ trait ValidatesHouseholdQuestions
 
     protected function prepareHouseholdQuestionInput(): void
     {
-        $this->mergeTitleCased([
-            'intend_to_stay_brgy',
-            'intend_to_stay_municipality',
-            'intend_to_stay_province',
-        ]);
+        if (! $this->filled('intend_to_stay_brgy_id')) {
+            $this->mergeTitleCased([
+                'intend_to_stay_brgy',
+                'intend_to_stay_municipality',
+                'intend_to_stay_province',
+            ]);
+        }
 
         if ($this->exists('common_diseases')) {
             $this->merge([
@@ -139,24 +141,30 @@ trait ValidatesHouseholdQuestions
             'common_diseases.*' => ['nullable', 'string', 'max:45'],
             'primary_needs' => ['sometimes', 'array', 'max:3'],
             'primary_needs.*' => ['nullable', 'string', 'max:45'],
-            'intend_to_stay_brgy' => [
-                $presence,
-                'string',
-                'max:45',
-                new ValidPlaceName('Intended barangay of stay'),
+            'intend_to_stay_brgy_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('barangay', 'barangay_id'),
             ],
-            'intend_to_stay_municipality' => [
-                $presence,
-                'string',
-                'max:45',
-                new ValidPlaceName('Intended municipality of stay'),
+            'intend_to_stay_municipality_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('municipality_city', 'municipality_city_id'),
             ],
-            'intend_to_stay_province' => [
-                $presence,
-                'string',
-                'max:45',
-                new ValidPlaceName('Intended province of stay'),
+            'intend_to_stay_province_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('province', 'province_id'),
             ],
+            'intend_to_stay_brgy' => $this->filled('intend_to_stay_brgy_id')
+                ? ['nullable', 'string', 'max:60']
+                : [$presence, 'string', 'max:60', new ValidPlaceName('Intended barangay of stay')],
+            'intend_to_stay_municipality' => $this->filled('intend_to_stay_brgy_id')
+                ? ['nullable', 'string', 'max:60']
+                : [$presence, 'string', 'max:60', new ValidPlaceName('Intended municipality of stay')],
+            'intend_to_stay_province' => $this->filled('intend_to_stay_brgy_id')
+                ? ['nullable', 'string', 'max:60']
+                : [$presence, 'string', 'max:60', new ValidPlaceName('Intended province of stay')],
         ];
     }
 
@@ -187,6 +195,9 @@ trait ValidatesHouseholdQuestions
             'child_deaths.*.sex_id.required' => 'Gender of the deceased child household member is required.',
             'child_deaths.*.sex_id.exists' => 'The selected gender does not exist.',
             'child_deaths.*.cause_of_death.required' => 'Cause of death is required.',
+            'intend_to_stay_brgy_id.exists' => 'Select a barangay from the registry.',
+            'intend_to_stay_municipality_id.exists' => 'Select a city or municipality from the registry.',
+            'intend_to_stay_province_id.exists' => 'Select a province from the registry.',
             'intend_to_stay_brgy.required' => 'Intended barangay of stay is required.',
             'intend_to_stay_municipality.required' => 'Intended municipality of stay is required.',
             'intend_to_stay_province.required' => 'Intended province of stay is required.',

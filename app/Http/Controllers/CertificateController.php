@@ -50,6 +50,59 @@ class CertificateController extends Controller
     }
 
     /**
+     * GET /api/v1/certificates/candidates?type_of_certificate_id=
+     */
+    public function candidates(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Certificate::class);
+
+        $validated = $request->validate([
+            'type_of_certificate_id' => ['required', 'integer', 'exists:type_of_certificate,type_of_certificate_id'],
+        ]);
+
+        return response()->json($this->certificateService->candidates((int) $validated['type_of_certificate_id']));
+    }
+
+    /**
+     * GET /api/v1/certificates/residents/{resident}/eligibility
+     */
+    public function eligibility(Request $request, Resident $resident): JsonResponse
+    {
+        $this->authorize('viewAny', Certificate::class);
+
+        $validated = $request->validate([
+            'type_of_certificate_id' => ['required', 'integer', 'exists:type_of_certificate,type_of_certificate_id'],
+        ]);
+
+        return response()->json([
+            'resident' => $this->certificateService->residentRow(
+                $resident,
+                $this->certificateService->findType((int) $validated['type_of_certificate_id']),
+            ),
+        ]);
+    }
+
+    /**
+     * GET /api/v1/certificates/residents/{resident}/related
+     *
+     * Household and clan members who may represent or vouch for the resident.
+     */
+    public function related(Request $request, Resident $resident): JsonResponse
+    {
+        $this->authorize('viewAny', Certificate::class);
+
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ], [
+            'search.max' => 'Resident search must not exceed 100 characters.',
+        ]);
+
+        return response()->json(
+            $this->certificateService->relatedResidents($resident, $validated['search'] ?? null),
+        );
+    }
+
+    /**
      * GET /api/v1/certificates/history
      */
     public function historyIndex(Request $request): JsonResponse

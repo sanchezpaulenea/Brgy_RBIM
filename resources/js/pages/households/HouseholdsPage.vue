@@ -190,14 +190,14 @@
                                 id="edit_house_number"
                                 :value="editForm.house_number"
                                 type="text"
-                                inputmode="numeric"
-                                maxlength="10"
+                                inputmode="text"
+                                maxlength="45"
                                 class="rbim-input"
                                 :class="{ 'rbim-input-error': editErrors.house_number }"
                                 @input="assignHouseNumber(editForm, editErrors, $event.target.value)"
                             >
                             <p v-if="editErrors.house_number" class="rbim-error">{{ editErrors.house_number }}</p>
-                            <p v-else class="rbim-hint">Numbers only.</p>
+                            <p v-else class="rbim-hint">Letters and numbers. Leave blank if not applicable.</p>
                         </div>
                         <div>
                             <label for="edit_number_of_house_story" class="rbim-label">

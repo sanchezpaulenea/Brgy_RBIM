@@ -46,4 +46,24 @@ class CensusDashboardController extends Controller
 
         return $this->censusDashboardService->export($user, $statistic, $request->query());
     }
+
+    /**
+     * PATCH /api/v1/dashboard/preferences
+     *
+     * Saves which dashboard sections this user hides.
+     */
+    public function preferences(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'hidden_sections' => ['present', 'array'],
+            'hidden_sections.*' => ['string', 'in:'.implode(',', CensusDashboardService::HIDEABLE_SECTIONS)],
+        ]);
+
+        return response()->json([
+            'hidden_sections' => $this->censusDashboardService->saveHiddenSections($user, $validated['hidden_sections']),
+        ]);
+    }
 }

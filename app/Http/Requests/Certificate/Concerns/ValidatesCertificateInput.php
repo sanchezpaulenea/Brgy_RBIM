@@ -21,6 +21,8 @@ trait ValidatesCertificateInput
         foreach ([
             'representative_name',
             'representative_relationship',
+            'verifier_id_type',
+            'verifier_id_number',
             'place_of_death',
             'cause_of_death',
             'ethnic_group',
@@ -79,6 +81,33 @@ trait ValidatesCertificateInput
             $merge['children'] = $children;
         }
 
+        if ($this->exists('dependents') && is_array($this->input('dependents'))) {
+            $dependents = [];
+
+            foreach ($this->input('dependents') as $dependent) {
+                if (! is_array($dependent)) {
+                    continue;
+                }
+
+                $name = is_string($dependent['dependent_name'] ?? null)
+                    ? trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $dependent['dependent_name']))
+                    : '';
+                $residentId = $dependent['resident_id'] ?? null;
+                $residentId = $residentId === '' ? null : $residentId;
+
+                if ($name === '' && $residentId === null) {
+                    continue;
+                }
+
+                $dependents[] = [
+                    'resident_id' => $residentId,
+                    'dependent_name' => $name === '' ? null : $name,
+                ];
+            }
+
+            $merge['dependents'] = $dependents;
+        }
+
         if ($this->exists('overrides') && is_array($this->input('overrides'))) {
             $overrides = [];
 
@@ -134,6 +163,16 @@ trait ValidatesCertificateInput
                 $this->purposeRule(),
             ],
             'representative_requested' => ['sometimes', 'boolean'],
+            'representative_resident_id' => [
+                Rule::requiredIf(fn (): bool => $strictTypeFields && $this->boolean('representative_requested') && $this->routeIs('certificates.store')),
+                'nullable',
+                'integer',
+                Rule::exists('resident', 'resident_id'),
+            ],
+            'verifier_resident_id' => ['sometimes', 'nullable', 'integer', Rule::exists('resident', 'resident_id')],
+            'verifier_id_type' => ['sometimes', 'nullable', 'string', 'max:45', $this->letterRule('Verifier ID type')],
+            'verifier_id_number' => ['sometimes', 'nullable', 'string', 'max:45', 'regex:/^[A-Za-z0-9][A-Za-z0-9\s\-\/.]*$/'],
+            'verifier_letter_presented' => ['sometimes', 'boolean'],
             'representative_name' => [
                 Rule::requiredIf(fn (): bool => $strictTypeFields && $this->boolean('representative_requested')),
                 'nullable',
@@ -163,7 +202,6 @@ trait ValidatesCertificateInput
             ],
             'include_income_amount' => ['sometimes', 'boolean'],
             'stated_income_amount' => [
-                Rule::requiredIf(fn (): bool => $strictTypeFields && $this->needsIncomeAmount()),
                 'nullable',
                 'numeric',
                 'gt:0',
@@ -220,6 +258,13 @@ trait ValidatesCertificateInput
             'solo_parent_kagawad_name' => $this->soloPersonRules('solo_parent_kagawad_name', 'Kagawad name', $strictTypeFields),
             'solo_parent_president_address' => $this->soloAddressRules('solo_parent_president_address', 'Solo Parent President address', $strictTypeFields),
             'solo_parent_neighbor_address' => $this->soloAddressRules('solo_parent_neighbor_address', 'Neighbor address', $strictTypeFields),
+            'solo_parent_supporting_document_id' => [
+                Rule::requiredIf(fn (): bool => $strictTypeFields && $this->certificateKind() === 'solo_parent'),
+                Rule::prohibitedIf(fn (): bool => $this->filled('solo_parent_supporting_document_id') && $this->certificateKind() !== 'solo_parent'),
+                'nullable',
+                'integer',
+                Rule::exists('supporting_document', 'supporting_document_id'),
+            ],
             'children' => [
                 Rule::requiredIf(fn (): bool => $strictTypeFields && $this->certificateKind() === 'solo_parent'),
                 Rule::prohibitedIf(fn (): bool => $this->filled('children') && $this->certificateKind() !== 'solo_parent'),
@@ -241,6 +286,20 @@ trait ValidatesCertificateInput
                 'required',
                 'date',
                 'before_or_equal:today',
+            ],
+            'dependents' => [
+                Rule::prohibitedIf(fn (): bool => $this->filled('dependents') && ! in_array($this->certificateKind(), ['low_income', 'low_income_amount'], true)),
+                'nullable',
+                'array',
+                'max:20',
+            ],
+            'dependents.*.resident_id' => ['nullable', 'integer', Rule::exists('resident', 'resident_id')],
+            'dependents.*.dependent_name' => [
+                'required_without:dependents.*.resident_id',
+                'nullable',
+                'string',
+                'max:100',
+                $this->personTextRule('Dependent name'),
             ],
             'overrides' => ['sometimes', 'array'],
             'overrides.resident_name' => ['sometimes', 'nullable', 'string', 'max:150', $this->letterRule('Resident name')],
@@ -271,6 +330,12 @@ trait ValidatesCertificateInput
             'purpose_of_request.required' => 'Purpose of request is required.',
             'purpose_of_request.min' => 'Purpose of request must be at least 3 characters.',
             'purpose_of_request.max' => 'Purpose of request must not exceed 255 characters.',
+            'representative_resident_id.required' => 'Pick the representative from the requester\'s household or clan members.',
+            'representative_resident_id.exists' => 'Pick the representative from the requester\'s household or clan members.',
+            'verifier_resident_id.exists' => 'Pick the verifier from the requester\'s household or clan members.',
+            'verifier_id_type.max' => 'Verifier ID type must not exceed 45 characters.',
+            'verifier_id_number.max' => 'Verifier ID number must not exceed 45 characters.',
+            'verifier_id_number.regex' => 'Verifier ID number may contain only letters, digits, spaces, hyphens, slashes, and periods.',
             'representative_name.required' => 'Representative name is required when the request is made by a representative.',
             'representative_name.max' => 'Representative name must not exceed 100 characters.',
             'representative_relationship.required' => 'Relationship to the certificate owner is required when the request is made by a representative.',
@@ -293,12 +358,18 @@ trait ValidatesCertificateInput
             'resident_since_year.between' => 'Resident since year must be from 1900 through the current year.',
             'stated_civil_status.required' => 'Civil status is required for this certificate.',
             'solo_parent_circumstance.required' => 'Solo parent circumstance is required.',
+            'solo_parent_supporting_document_id.required' => 'Select the supporting document presented for the solo parent.',
+            'solo_parent_supporting_document_id.exists' => 'Select a supporting document from the list.',
             'children.required' => 'Add at least one child for the Affidavit of Solo Parent.',
             'children.min' => 'Add at least one child for the Affidavit of Solo Parent.',
             'children.max' => 'A certificate can list at most 10 children.',
             'children.*.child_name.required' => 'Child name is required.',
             'children.*.date_of_birth.required' => 'Child date of birth is required.',
             'children.*.date_of_birth.before_or_equal' => 'Child date of birth cannot be in the future.',
+            'dependents.max' => 'A certificate can list at most 20 dependents.',
+            'dependents.prohibited' => 'Dependents are only collected for Low Income certificates.',
+            'dependents.*.dependent_name.required_without' => 'Dependent name is required.',
+            'dependents.*.dependent_name.max' => 'Dependent name must not exceed 100 characters.',
             'overrides.resident_name.max' => 'Resident name must not exceed 150 characters.',
             'overrides.address.max' => 'Address must not exceed 150 characters.',
             'overrides.requested_by.max' => 'Requester must not exceed 150 characters.',
@@ -388,11 +459,6 @@ trait ValidatesCertificateInput
                 'Date of death cannot be before the resident\'s date of birth.',
             );
         }
-    }
-
-    private function needsIncomeAmount(): bool
-    {
-        return $this->certificateKind() === 'low_income_amount';
     }
 
     private function needsResidencyYear(): bool

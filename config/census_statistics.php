@@ -105,7 +105,7 @@ return [
             'chart' => 'sex',
             'table_title' => 'Residents Overview',
             'empty' => 'No residents match these filters.',
-            'filters' => ['street', 'clan', 'age', 'sex'],
+            'filters' => ['street', 'clan', 'sex'],
             'columns' => [
                 ['key' => 'record_number', 'label' => 'Record Number'],
                 ['key' => 'name', 'label' => 'Record Name'],
@@ -116,15 +116,15 @@ return [
             ],
         ],
         'voters' => [
-            'label' => 'Registered Voters',
+            'label' => 'Eligible Voters',
             'icon' => 'voter',
             'sensitive' => false,
             'source' => 'residents',
             'scope' => 'voters',
-            'chart' => 'sex',
+            'chart' => 'registration',
             'table_title' => 'Residents Overview',
             'empty' => 'No residents match these filters.',
-            'filters' => ['street', 'clan', 'age', 'sex'],
+            'filters' => ['street', 'clan', 'age', 'sex', 'registration'],
             'columns' => [
                 ['key' => 'record_number', 'label' => 'Record Number'],
                 ['key' => 'name', 'label' => 'Record Name'],
@@ -132,6 +132,7 @@ return [
                 ['key' => 'address', 'label' => 'Address'],
                 ['key' => 'sex', 'label' => 'Sex'],
                 ['key' => 'clan', 'label' => 'Clan'],
+                ['key' => 'registration', 'label' => 'Voter Registration'],
             ],
         ],
         'solo-parents' => [

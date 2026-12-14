@@ -105,11 +105,13 @@ class User extends Authenticatable
     }
 
     /**
-     * The identifier used for authentication is `username`.
+     * Session auth must use the numeric primary key. Laravel Cloud stores this
+     * value in `sessions.user_id` (bigint). Returning `username` writes a string
+     * into that column and crashes login with a generic Server Error.
      */
     public function getAuthIdentifierName(): string
     {
-        return 'username';
+        return $this->getKeyName();
     }
 
     public function getRouteKeyName(): string
@@ -326,8 +328,21 @@ class User extends Authenticatable
     }
 
     /**
+     * Confirming a resident's identity is an edit, so Non-Editing Staff
+     * cannot do it, even with Admin. Super Admin still takes precedence.
+     */
+    public function canVerifyResidents(): bool
+    {
+        if ($this->hasRole(Role::GUEST) && ! $this->isSuperAdmin()) {
+            return false;
+        }
+
+        return $this->isAdmin() || $this->hasPermission('resident.update');
+    }
+
+    /**
      * Whether the user holds a system administrator role (Admin or Super Admin).
-     * Super Admin takes precedence over Guest when both roles are assigned.
+     * Super Admin takes precedence over Non-Editing Staff when both roles are assigned.
      */
     public function isSystemAdministrator(): bool
     {

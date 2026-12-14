@@ -10,7 +10,7 @@
                 {{ successMessage }}
             </div>
 
-            <form class="rbim-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" @submit.prevent="applyFilters">
+            <form class="rbim-card grid items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
                 <div>
                     <label for="resident-search" class="rbim-label">Search</label>
                     <input
@@ -45,6 +45,14 @@
                     </select>
                 </div>
                 <div>
+                    <label for="resident-filter-verification" class="rbim-label">Verification</label>
+                    <select id="resident-filter-verification" v-model="filters.verification_status" class="rbim-input rbim-filter py-2">
+                        <option value="">All residents</option>
+                        <option value="Verified">Verified</option>
+                        <option value="For Verification">For Verification</option>
+                    </select>
+                </div>
+                <div>
                     <label for="resident-filter-age-min" class="rbim-label">Minimum Age</label>
                     <input
                         id="resident-filter-age-min"
@@ -56,20 +64,20 @@
                         placeholder="Minimum"
                     >
                 </div>
-                <div class="flex items-end gap-2">
-                    <div class="flex-1">
-                        <label for="resident-filter-age-max" class="rbim-label">Maximum Age</label>
-                        <input
-                            id="resident-filter-age-max"
-                            v-model="filters.age_max"
-                            type="number"
-                            min="0"
-                            max="150"
-                            class="rbim-input py-2"
-                            placeholder="Maximum"
-                        >
-                    </div>
-                    <button type="button" class="rbim-btn-outline py-2" :disabled="loading" @click="clearFilters">
+                <div>
+                    <label for="resident-filter-age-max" class="rbim-label">Maximum Age</label>
+                    <input
+                        id="resident-filter-age-max"
+                        v-model="filters.age_max"
+                        type="number"
+                        min="0"
+                        max="150"
+                        class="rbim-input py-2"
+                        placeholder="Maximum"
+                    >
+                </div>
+                <div class="flex sm:col-span-2 lg:col-span-1">
+                    <button type="button" class="rbim-btn-outline w-full py-2" :disabled="loading" @click="clearFilters">
                         Refresh
                     </button>
                 </div>
@@ -85,11 +93,11 @@
                             <tr>
                                 <th class="w-[20%] px-4 py-3 text-center font-semibold text-slate-600">Name</th>
                                 <th class="w-[20%] px-3 py-3 text-center font-semibold text-slate-600">Household</th>
-                                <th class="w-[16%] px-3 py-3 text-center font-semibold text-slate-600">Relationship to Household Head</th>
+                                <th class="w-[15%] px-3 py-3 text-center font-semibold text-slate-600">Relationship to Household Head</th>
                                 <th class="w-[8%] px-3 py-3 text-center font-semibold text-slate-600">Gender</th>
-                                <th class="w-[6%] px-3 py-3 text-center font-semibold text-slate-600">Age</th>
-                                <th class="w-[12%] px-3 py-3 text-center font-semibold text-slate-600">Resident Status</th>
-                                <th class="w-[18%] px-3 py-3 text-center font-semibold text-slate-600">Profiling</th>
+                                <th class="w-[10%] px-3 py-3 text-center font-semibold text-slate-600">Age</th>
+                                <th class="w-[10%] px-3 py-3 text-center font-semibold text-slate-600">Resident Status</th>
+                                <th class="w-[17%] px-3 py-3 text-center font-semibold text-slate-600">Profiling</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -99,11 +107,26 @@
                                 class="cursor-pointer hover:bg-slate-50"
                                 @click="openDetail(resident.resident_id)"
                             >
-                                <td class="px-4 py-3 text-left font-medium text-slate-900">{{ resident.full_name || personDisplayName(resident) }}</td>
+                                <td class="px-4 py-3 text-left font-medium text-slate-900">
+                                    {{ nameHead(resident) }}<span class="whitespace-nowrap">{{ nameTail(resident) }}<VerifiedBadge
+                                        class="ml-1 align-[-0.2em]"
+                                        :verified="Boolean(resident.is_verified)"
+                                    /></span>
+                                    <div v-if="!resident.is_verified" class="mt-1">
+                                        <VerifiedBadge show-pending />
+                                    </div>
+                                </td>
                                 <td class="px-3 py-3 text-left text-slate-600">{{ householdLabelFor(resident) }}</td>
                                 <td class="px-3 py-3 text-center text-slate-600">{{ resident.relationship_to_hh || '—' }}</td>
                                 <td class="px-3 py-3 text-center text-slate-600">{{ resident.sex || '—' }}</td>
-                                <td class="px-3 py-3 text-center text-slate-600">{{ resident.age ?? ageLabel(resident.date_of_birth) }}</td>
+                                <td class="px-3 py-3 text-center text-slate-600">
+                                    <span class="block">{{ resident.age ?? ageLabel(resident.date_of_birth) }}</span>
+                                    <VoterBadges
+                                        class="mt-1 max-w-full"
+                                        :age="resident.age ?? ageFromDateOfBirth(resident.date_of_birth)"
+                                        :status="resident.resident_status || ''"
+                                    />
+                                </td>
                                 <td class="px-3 py-3 text-center text-slate-600">{{ resident.resident_status || '—' }}</td>
                                 <td class="px-3 py-3 text-center text-slate-600">
                                     <span
@@ -149,6 +172,8 @@ import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import { useSectionTabs } from '@/composables/useSectionTabs';
+import VerifiedBadge from '@/components/VerifiedBadge.vue';
+import VoterBadges from '@/components/VoterBadges.vue';
 import { extractErrorMessage } from '@/services/http';
 import * as householdService from '@/services/householdService';
 import * as lookupService from '@/services/lookupService';
@@ -179,6 +204,7 @@ const filters = reactive({
     search: '',
     resident_type_id: '',
     resident_status_id: '',
+    verification_status: '',
     age_min: '',
     age_max: '',
 });
@@ -195,6 +221,24 @@ const householdById = computed(() => {
 
     return map;
 });
+
+function displayName(resident) {
+    return resident.full_name || personDisplayName(resident) || '';
+}
+
+/** Name without its last word, so the verified check can stay on the same line as that word. */
+function nameHead(resident) {
+    const name = displayName(resident);
+    const cut = name.lastIndexOf(' ');
+
+    return cut === -1 ? '' : name.slice(0, cut + 1);
+}
+
+function nameTail(resident) {
+    const name = displayName(resident);
+
+    return name.slice(name.lastIndexOf(' ') + 1);
+}
 
 function openDetail(residentId) {
     router.push({ name: 'resident-detail', params: { id: residentId } });
@@ -221,6 +265,7 @@ async function loadResidents() {
             search: filters.search.trim() || undefined,
             resident_type_id: toId(filters.resident_type_id) ?? undefined,
             resident_status_id: toId(filters.resident_status_id) ?? undefined,
+            verification_status: filters.verification_status || undefined,
             age_min: filters.age_min === '' ? undefined : Number(filters.age_min),
             age_max: filters.age_max === '' ? undefined : Number(filters.age_max),
             page: page.value,
@@ -245,6 +290,7 @@ const filtersAreActive = computed(() => (
         filters.search.trim()
         || filters.resident_type_id
         || filters.resident_status_id
+        || filters.verification_status
         || filters.age_min !== ''
         || filters.age_max !== '',
     )
@@ -266,6 +312,7 @@ function clearFilters() {
     filters.search = '';
     filters.resident_type_id = '';
     filters.resident_status_id = '';
+    filters.verification_status = '';
     filters.age_min = '';
     filters.age_max = '';
     applyFilters();
@@ -276,6 +323,7 @@ watch(
         filters.search,
         filters.resident_type_id,
         filters.resident_status_id,
+        filters.verification_status,
         filters.age_min,
         filters.age_max,
     ],

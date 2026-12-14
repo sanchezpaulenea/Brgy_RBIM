@@ -94,4 +94,13 @@ class MigrationClassifierTest extends TestCase
             'barangay prefix' => ['Barangay Happy Hallow', 'Baguio City', 'Happy Hallow', 'Baguio City'],
         ];
     }
+
+    public function test_transfer_in_the_birth_month_counts_as_since_birth(): void
+    {
+        // The form stores the transfer month as YYYY-MM-01.
+        $this->assertTrue(MigrationClassifier::transferIsBirth('1975-09-01', '1975-09-17'));
+        $this->assertTrue(MigrationClassifier::transferIsBirth('1975-09', '1975-09-17'));
+        $this->assertFalse(MigrationClassifier::transferIsBirth('1975-10-01', '1975-09-17'));
+        $this->assertFalse(MigrationClassifier::transferIsBirth('1975-09-01', null));
+    }
 }

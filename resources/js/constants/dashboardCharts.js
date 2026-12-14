@@ -144,10 +144,11 @@ export const CHART_SECTIONS = [
             {
                 key: 'education',
                 title: 'Education',
-                subtitle: 'Highest education level and current enrollment',
+                subtitle: 'Highest education level, school, and school level',
                 panels: [
                     { key: 'education', title: 'Highest Level of Education' },
-                    { key: 'education_enrollment', title: 'Enrollment Status' },
+                    { key: 'education_school', title: 'School/University' },
+                    { key: 'education_school_level', title: 'School Level' },
                 ],
             },
             {
@@ -240,12 +241,16 @@ export const CHART_SECTIONS = [
 export const OVERVIEW_TILE_ORDER = [
     'residents',
     'households',
-    'clans',
-    'streets',
     'voters',
     'seniors',
     'solo-parents',
     'pwd',
+];
+
+/** Shown at the top of the hideable Household statistics section. */
+export const HOUSEHOLD_SECTION_TILE_ORDER = [
+    'clans',
+    'streets',
 ];
 
 export const OVERVIEW_TILE_LABELS = {
@@ -255,7 +260,7 @@ export const OVERVIEW_TILE_LABELS = {
 export const OVERVIEW_CATEGORY_CARDS = [
     { key: 'household_status', label: 'Household Status', icon: 'household-status' },
     { key: 'pets', label: 'Household with Pets', icon: 'paw' },
-    { key: 'education', label: 'Education Status', icon: 'education' },
+    { key: 'education', label: 'Education', icon: 'education' },
     { key: 'age', label: 'Age Distribution', icon: 'age' },
 ];
 
@@ -360,6 +365,8 @@ export const CHART_REPORTS = {
     resident_status: { category: 'resident_status', filter: 'resident_status' },
     education: { category: 'education', filter: 'highest_level' },
     education_enrollment: { category: 'education', filter: 'enrollment' },
+    education_school: { category: 'education', filter: null },
+    education_school_level: { category: 'education', filter: 'school_level' },
     economic: { category: 'economic', filter: 'monthly_income' },
     economic_source: { category: 'economic', filter: 'source' },
     economic_work_status: { category: 'economic', filter: 'work_status' },

@@ -3,10 +3,14 @@
 namespace App\Services;
 
 use App\Models\Logs\Action;
+use App\Models\ResidentManagement\Demographic\ResidentStatus;
+use App\Models\ResidentManagement\Demographic\ResidentType;
 use App\Models\ResidentManagement\Sociocivic\SoloParentStatus;
 use App\Models\UserManagement\User;
 use App\Repositories\Interfaces\Logs\AuditLogRepositoryInterface;
+use App\Services\ResidentManagement\Migration\TransientPromotionService;
 use App\Support\CensusStatisticCatalog;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +20,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class CensusDashboardService
 {
+    public const HIDEABLE_SECTIONS = ['resident', 'household'];
+
     public function __construct(
         protected AuditLogRepositoryInterface $auditLogRepository,
+        protected ResidentFlagService $flagService,
+        protected TransientPromotionService $transientPromotion,
     ) {}
 
     /**
@@ -39,7 +47,140 @@ class CensusDashboardService
 
         return [
             'tiles' => $tiles,
+            'today' => $this->todayNotices(),
+            'flags' => $this->flagSummary(),
+            'preferences' => [
+                'hidden_sections' => $this->hiddenSections($user),
+            ],
+            'barangay_name' => $this->barangayName(),
             'generated_at' => now()->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * Dashboard sections the user chose to hide. Saved per user.
+     *
+     * @return list<string>
+     */
+    public function hiddenSections(User $user): array
+    {
+        $raw = $user->getAttribute('dashboard_hidden_sections');
+        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+
+        return array_values(array_intersect(self::HIDEABLE_SECTIONS, is_array($decoded) ? $decoded : []));
+    }
+
+    /**
+     * @param  list<string>  $sections
+     * @return list<string>
+     */
+    public function saveHiddenSections(User $user, array $sections): array
+    {
+        $hidden = array_values(array_intersect(self::HIDEABLE_SECTIONS, $sections));
+
+        DB::table('user')
+            ->where('user_id', $user->user_id)
+            ->update(['dashboard_hidden_sections' => json_encode($hidden)]);
+
+        return $hidden;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function flagSummary(): array
+    {
+        try {
+            return $this->flagService->summary();
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return [];
+        }
+    }
+
+    /**
+     * Day-of notices for active residents: birthdays today and migrants whose
+     * intended stay ends this month. The intended stay is recorded with month
+     * precision, so the return notice runs for the whole month. A February 29
+     * birthday is shown on February 28 in common years.
+     *
+     * @return array{date: string, birthdays: list<array{resident_id: int, name: string, age: ?int}>, migrants_returning: list<array{resident_id: int, name: string}>}
+     */
+    public function todayNotices(): array
+    {
+        $today = now()->startOfDay();
+        $month = (int) $today->month;
+        $day = (int) $today->day;
+
+        $birthdays = DB::table('resident')
+            ->where('resident.resident_status_id', ResidentStatus::ACTIVE)
+            ->whereNotNull('resident.date_of_birth')
+            ->where(function (Builder $query) use ($month, $day, $today): void {
+                $query->where(function (Builder $exact) use ($month, $day): void {
+                    $exact->whereMonth('resident.date_of_birth', $month)
+                        ->whereDay('resident.date_of_birth', $day);
+                });
+
+                if ($month === 2 && $day === 28 && ! $today->isLeapYear()) {
+                    $query->orWhere(function (Builder $leap): void {
+                        $leap->whereMonth('resident.date_of_birth', 2)
+                            ->whereDay('resident.date_of_birth', 29);
+                    });
+                }
+            })
+            ->orderBy('resident.last_name')
+            ->orderBy('resident.first_name')
+            ->get(['resident.resident_id', 'resident.last_name', 'resident.first_name', 'resident.middle_name', 'resident.date_of_birth'])
+            ->map(fn (object $row): array => [
+                'resident_id' => (int) $row->resident_id,
+                'name' => $this->personName($row->last_name, $row->first_name, $row->middle_name, null),
+                'age' => $row->date_of_birth !== null
+                    ? (int) \Illuminate\Support\Carbon::parse((string) $row->date_of_birth)->diffInYears($today)
+                    : null,
+            ])
+            ->values()
+            ->all();
+
+        $latestMigration = DB::table('migration')
+            ->selectRaw('max(migration_id) as migration_id')
+            ->groupBy('resident_id');
+
+        $migrantsReturning = DB::table('migration')
+            ->joinSub($latestMigration, 'latest', 'latest.migration_id', '=', 'migration.migration_id')
+            ->join('resident', 'resident.resident_id', '=', 'migration.resident_id')
+            ->where('resident.resident_status_id', ResidentStatus::ACTIVE)
+            ->where('migration.resident_type_id', ResidentType::MIGRANT)
+            ->where('migration.will_return_to_previous_residence', 1)
+            ->whereYear('migration.duration_of_stay', (int) $today->year)
+            ->whereMonth('migration.duration_of_stay', $month)
+            ->orderBy('resident.last_name')
+            ->orderBy('resident.first_name')
+            ->get(['resident.resident_id', 'resident.last_name', 'resident.first_name', 'resident.middle_name'])
+            ->map(fn (object $row): array => [
+                'resident_id' => (int) $row->resident_id,
+                'name' => $this->personName($row->last_name, $row->first_name, $row->middle_name, null),
+            ])
+            ->values()
+            ->all();
+
+        $promoted = [];
+
+        try {
+            $this->transientPromotion->promoteDue($today);
+            $promoted = array_map(fn (object $row): array => [
+                'resident_id' => (int) $row->resident_id,
+                'name' => $this->personName($row->last_name, $row->first_name, $row->middle_name, null),
+            ], $this->transientPromotion->promotedOn($today));
+        } catch (QueryException $exception) {
+            report($exception);
+        }
+
+        return [
+            'date' => $today->toDateString(),
+            'birthdays' => $birthdays,
+            'migrants_returning' => $migrantsReturning,
+            'transients_promoted' => $promoted,
         ];
     }
 
@@ -200,7 +341,8 @@ class CensusDashboardService
                 'clan.clan_name',
                 'sex.sex',
             ])
-            ->selectRaw("coalesce((select case when lower(s.suffix) like 'not applic%' then '' else s.suffix end from suffix as s where s.suffix_id = resident.suffix_id), '') as suffix");
+            ->selectRaw("coalesce((select case when lower(s.suffix) like 'not applic%' then '' else s.suffix end from suffix as s where s.suffix_id = resident.suffix_id), '') as suffix")
+            ->selectRaw($this->registrationSql().' as voter_registration');
 
         $age = 'timestampdiff(YEAR, resident.date_of_birth, curdate())';
 
@@ -208,13 +350,11 @@ class CensusDashboardService
             'all' => null,
             'seniors' => $query->whereRaw($age.' >= 60'),
             'youth' => $query->whereRaw($age.' between 15 and 30'),
-            'voters' => $query->whereExists(function (Builder $sub): void {
-                $sub->from('sociocivic')
-                    ->whereColumn('sociocivic.resident_id', 'resident.resident_id')
-                    ->whereNotNull('sociocivic.registered_barangay_voter')
-                    ->whereRaw("trim(sociocivic.registered_barangay_voter) <> ''")
-                    ->whereRaw("lower(trim(sociocivic.registered_barangay_voter)) not in ('yes', 'no')");
-            }),
+            // Eligible voters: every active resident aged 18 or over, whether
+            // registered or not, and including residents with open flags.
+            'voters' => $query
+                ->where('resident.resident_status_id', ResidentStatus::ACTIVE)
+                ->whereRaw($age.' >= 18'),
             'solo_parents' => $query->whereExists(function (Builder $sub): void {
                 $sub->from('sociocivic')
                     ->whereColumn('sociocivic.resident_id', 'resident.resident_id')
@@ -230,6 +370,102 @@ class CensusDashboardService
         };
 
         return $query;
+    }
+
+    /**
+     * Voter registration groups on the Eligible Voters statistic. "local" is
+     * this barangay, "other" any other barangay, "none" not registered.
+     */
+    private const REGISTRATION_LABELS = [
+        'local' => 'Registered in {barangay}',
+        'other' => 'Registered in another barangay',
+        'none' => 'Unregistered',
+    ];
+
+    private function registrationLabel(string $value): string
+    {
+        $label = self::REGISTRATION_LABELS[$value] ?? 'Unregistered';
+
+        return str_replace('{barangay}', $this->barangayName(), $label);
+    }
+
+    /**
+     * SQL that sorts a resident into local / other / none from the barangay
+     * in their sociocivic record.
+     */
+    private function registrationSql(): string
+    {
+        $value = 'lower(trim((select s.registered_barangay_voter from sociocivic as s where s.resident_id = resident.resident_id order by s.sociocivic_id desc limit 1)))';
+        $local = implode(', ', array_map(
+            fn (string $name): string => DB::getPdo()->quote($name),
+            $this->localBarangayNames(),
+        ));
+
+        return "(case
+            when {$value} is null or {$value} = '' or {$value} in ('yes', 'no') then 'none'
+            when {$value} in ({$local}) then 'local'
+            else 'other'
+        end)";
+    }
+
+    /**
+     * @return list<array{id: ?string, label: string, count: int}>
+     */
+    private function groupRegistration(Builder $query): array
+    {
+        $sql = $this->registrationSql();
+        // Label each resident in a derived table, then group the labels:
+        // MySQL's only_full_group_by rejects grouping by the correlated
+        // subquery itself.
+        $labelled = (clone $query)->reorder()->select(DB::raw($sql.' as registration'));
+        $counts = DB::query()
+            ->fromSub($labelled, 'labelled')
+            ->select('registration', DB::raw('count(*) as total'))
+            ->groupBy('registration')
+            ->pluck('total', 'registration');
+
+        // Fixed order so registered groups come before "Unregistered".
+        $rows = [];
+
+        foreach (array_keys(self::REGISTRATION_LABELS) as $value) {
+            $rows[] = [
+                'id' => $value,
+                'label' => $this->registrationLabel($value),
+                'count' => (int) ($counts[$value] ?? 0),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Spellings of this barangay's name as typed in voter records, e.g.
+     * "Barangay Happy Hallow", "Brgy. Happy Hallow", and "Happy Hallow".
+     *
+     * @return list<string>
+     */
+    private function localBarangayNames(): array
+    {
+        $short = trim(preg_replace('/^(barangay|brgy\.?)\s+/i', '', $this->barangayName()) ?? '');
+        $short = mb_strtolower($short);
+
+        if ($short === '') {
+            return ['__none__'];
+        }
+
+        return array_values(array_unique([
+            $short,
+            'barangay '.$short,
+            'brgy '.$short,
+            'brgy. '.$short,
+        ]));
+    }
+
+    private function barangayName(): string
+    {
+        $name = DB::table('system_setting')->where('setting_key', 'barangay_name')->value('setting_value');
+
+        return is_string($name) && trim($name) !== '' ? trim($name) : 'Barangay';
     }
 
     private function households(): Builder
@@ -307,6 +543,9 @@ class CensusDashboardService
             'clan' => $this->nullableInt($query['clan'] ?? null),
             'age' => in_array($age, $allowedAges, true) || $age === 'none' ? $age : null,
             'sex' => $this->sexFilter($query['sex'] ?? null),
+            'registration' => in_array($query['registration'] ?? null, array_keys(self::REGISTRATION_LABELS), true)
+                ? (string) $query['registration']
+                : null,
             'q' => trim((string) ($query['q'] ?? '')),
             'sort' => (string) ($query['sort'] ?? 'name'),
             'dir' => strtolower((string) ($query['dir'] ?? 'asc')) === 'desc' ? 'desc' : 'asc',
@@ -335,6 +574,10 @@ class CensusDashboardService
 
         if ($age !== null || $sex !== null) {
             $this->wherePopulationAttributes($query, $statistic['source'], $age, $sex);
+        }
+
+        if (in_array('registration', $allowed, true) && $filters['registration'] !== null && $statistic['source'] === 'residents') {
+            $query->whereRaw($this->registrationSql().' = ?', [$filters['registration']]);
         }
 
         if ($filters['q'] !== '') {
@@ -481,6 +724,15 @@ class CensusDashboardService
                         config('census_statistics.age_groups', []),
                     ),
                 ],
+                'registration' => [
+                    'key' => 'registration',
+                    'label' => 'Voter registration',
+                    'value' => $filters['registration'],
+                    'options' => array_map(
+                        fn (string $value): array => ['value' => $value, 'label' => $this->registrationLabel($value)],
+                        array_keys(self::REGISTRATION_LABELS),
+                    ),
+                ],
                 default => null,
             };
         }
@@ -554,6 +806,7 @@ class CensusDashboardService
                 ? $this->entitySlices($query, 'clan', 'clan_id', 'clan_name')
                 : $this->groupLookup($query, $statistic['source'] === 'households' ? 'household.clan_id' : 'clan.clan_id', 'clan.clan_name'),
             'age' => $this->groupAge($query),
+            'registration' => $this->groupRegistration($query),
             default => [],
         };
 
@@ -679,6 +932,7 @@ class CensusDashboardService
             'street' => 'street',
             'clan' => 'clan',
             'age' => 'age',
+            'registration' => 'registration',
             default => null,
         };
 
@@ -754,6 +1008,7 @@ class CensusDashboardService
             'address' => $this->address($row->house_number ?? null, $row->street_name ?? null),
             'sex' => $row->sex ?: '—',
             'clan' => $row->clan_name ?: '—',
+            'registration' => isset($row->voter_registration) ? $this->registrationLabel((string) $row->voter_registration) : '—',
         ];
     }
 
@@ -812,6 +1067,7 @@ class CensusDashboardService
                 'address' => 'street.street_name',
                 'sex' => 'sex.sex',
                 'clan' => 'clan.clan_name',
+                'registration' => 'voter_registration',
             ],
             'households' => [
                 'record_number' => 'household.household_id',
@@ -865,7 +1121,7 @@ class CensusDashboardService
     {
         $parts = [];
 
-        foreach (['street', 'clan', 'age', 'sex'] as $key) {
+        foreach (['street', 'clan', 'age', 'sex', 'registration'] as $key) {
             if ($filters[$key] !== null && $filters[$key] !== '') {
                 $parts[] = $key.'='.$filters[$key];
             }

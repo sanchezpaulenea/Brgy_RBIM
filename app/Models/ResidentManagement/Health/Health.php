@@ -25,6 +25,15 @@ class Health extends Model
         'resident_id',
     ];
 
+    /**
+     * A PWD ID is a 16-digit reference. Leading zeros are part of the number.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'pwd_id_number' => 'string',
+    ];
+
     public function getRouteKeyName(): string
     {
         return 'health_id';

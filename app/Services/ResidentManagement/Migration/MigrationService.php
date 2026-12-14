@@ -133,6 +133,12 @@ class MigrationService
 
         $merged = $this->mergedAttributes($data, $existing);
 
+        // Moving in on the day (or month) of birth means living here since birth.
+        $sinceBirth = $sinceBirth || MigrationClassifier::transferIsBirth(
+            $merged['date_of_transfer_in_brgy'] ?? null,
+            $resident?->date_of_birth,
+        );
+
         if ($sinceBirth) {
             $birthDate = $resident?->date_of_birth?->toDateString();
 

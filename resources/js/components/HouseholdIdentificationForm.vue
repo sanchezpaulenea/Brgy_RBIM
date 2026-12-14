@@ -1,39 +1,15 @@
 <template>
     <FormSectionCard
         title="Informant and household head"
-        help="Province, city, and barangay come from system settings. Street and house details identify this household."
+        help="Province, city or municipality, and barangay are chosen from the registry. Street and house details identify this household."
     >
         <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-                <label class="rbim-label" for="location_province">Province</label>
-                <input
-                    id="location_province"
-                    :value="location.province"
-                    type="text"
-                    readonly
-                    class="rbim-input"
-                >
-            </div>
-            <div>
-                <label class="rbim-label" for="location_city">City/Municipality</label>
-                <input
-                    id="location_city"
-                    :value="location.city"
-                    type="text"
-                    readonly
-                    class="rbim-input"
-                >
-            </div>
-            <div>
-                <label class="rbim-label" for="location_barangay">Barangay</label>
-                <input
-                    id="location_barangay"
-                    :value="location.barangay"
-                    type="text"
-                    readonly
-                    class="rbim-input"
-                >
-            </div>
+            <GeographicPlaceFields
+                v-model="place"
+                id-prefix="location"
+                :name-keys="{ province: 'province', municipality: 'city', barangay: 'barangay' }"
+                :can-create="canCreatePlace"
+            />
             <LookupCombobox
                 v-model="form.street_id"
                 v-model:query="form.street_name"
@@ -52,15 +28,15 @@
                     id="house_number"
                     :value="form.house_number"
                     type="text"
-                    inputmode="numeric"
-                    maxlength="10"
+                    inputmode="text"
+                    maxlength="45"
                     placeholder="Leave blank if not applicable"
                     class="rbim-input"
                     :class="{ 'rbim-input-error': errors.house_number }"
                     @input="onHouseNumberInput"
                 >
                 <p v-if="errors.house_number" class="rbim-error">{{ errors.house_number }}</p>
-                <p v-else class="rbim-hint">Numbers only.</p>
+                <p v-else class="rbim-hint">Letters and numbers. Leave blank if not applicable.</p>
             </div>
             <div>
                 <label class="rbim-label" for="block_num">Block No.</label>
@@ -231,9 +207,12 @@
 
 <script setup>
 import FormSectionCard from '@/components/FormSectionCard.vue';
+import GeographicPlaceFields from '@/components/GeographicPlaceFields.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import LookupCombobox from '@/components/LookupCombobox.vue';
 import SuffixSelect from '@/components/SuffixSelect.vue';
+import { useAuth } from '@/composables/useAuth';
+import { computed } from 'vue';
 import { assignHouseNumber } from '@/utils/validation';
 
 const form = defineModel({ type: Object, required: true });
@@ -264,6 +243,10 @@ const props = defineProps({
         default: () => ({}),
     },
 });
+
+const { hasPermission } = useAuth();
+const canCreatePlace = computed(() => hasPermission('household.create') || hasPermission('household.update'));
+const place = computed(() => props.location);
 
 function onHouseNumberInput(event) {
     assignHouseNumber(form.value, props.errors, event.target.value);

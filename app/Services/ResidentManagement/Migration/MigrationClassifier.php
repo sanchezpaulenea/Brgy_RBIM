@@ -101,6 +101,27 @@ class MigrationClassifier
         return ResidentType::TRANSIENT;
     }
 
+    /**
+     * True when the transfer is in the resident's birth month and year. The
+     * transfer is recorded to the month (YYYY-MM-01), so the day is ignored.
+     */
+    public static function transferIsBirth(mixed $transferDate, mixed $dateOfBirth): bool
+    {
+        if ($dateOfBirth === null || $dateOfBirth === '' || $transferDate === null || $transferDate === '') {
+            return false;
+        }
+
+        try {
+            $birth = $dateOfBirth instanceof CarbonInterface ? Carbon::instance($dateOfBirth) : Carbon::parse((string) $dateOfBirth);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        $transfer = self::parseTransferDate($transferDate);
+
+        return $transfer !== null && $transfer->format('Y-m') === $birth->format('Y-m');
+    }
+
     public static function isNonMigrant(int $residentTypeId): bool
     {
         return $residentTypeId === ResidentType::NON_MIGRANT;

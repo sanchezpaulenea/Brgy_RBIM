@@ -44,7 +44,7 @@
                                 <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Resident Status</th>
                                 <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Latest Certificate</th>
                                 <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Purpose of Request</th>
-                                <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Latest Date of Issue</th>
+                                <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Latest Date of Issuance</th>
                                 <th class="w-1/6 px-4 py-3 text-center font-semibold text-slate-600">Certificates Issued</th>
                             </tr>
                         </thead>

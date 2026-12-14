@@ -7,6 +7,7 @@ use App\Models\Certificate\CertificateSoloParent;
 use App\Models\Certificate\CertificateSoloParentChild;
 use App\Models\Certificate\DeathCertificate;
 use App\Models\Certificate\LowIncomeCertificate;
+use App\Models\Certificate\LowIncomeCertificateDependent;
 use App\Models\Certificate\TypeOfCertificate;
 use App\Models\ResidentManagement\Demographic\Resident;
 use App\Repositories\Interfaces\CertificateRepositoryInterface;
@@ -180,6 +181,7 @@ class CertificateRepository implements CertificateRepositoryInterface
                 'neighbor_name' => $soloParent['neighbor_name'],
                 'neighbor_address' => $soloParent['neighbor_address'],
                 'circumstance' => $soloParent['circumstance'],
+                'supporting_document_id' => $soloParent['supporting_document_id'] ?? null,
             ],
         );
 
@@ -216,22 +218,40 @@ class CertificateRepository implements CertificateRepositoryInterface
     }
 
     /**
-     * @param  array{include_income_amount: int, stated_income_amount: ?string, resident_since: ?string}|null  $lowIncome
+     * @param  array{include_income_amount: int, stated_income_amount: ?string, resident_since: ?string, family_size?: ?int, annual_income?: ?string, dependents?: list<array{resident_id: ?int, dependent_name: string}>}|null  $lowIncome
      */
     private function syncLowIncome(Certificate $certificate, ?array $lowIncome): void
     {
         $certificateId = (int) $certificate->certificate_id;
 
+        $existing = LowIncomeCertificate::query()->where('certificate_id', $certificateId)->first();
+
         if ($lowIncome === null) {
-            LowIncomeCertificate::query()->where('certificate_id', $certificateId)->delete();
+            if ($existing !== null) {
+                LowIncomeCertificateDependent::query()->where('low_income_certificate_id', $existing->low_income_certificate_id)->delete();
+                $existing->delete();
+            }
 
             return;
         }
 
-        LowIncomeCertificate::query()->updateOrCreate(
+        $dependents = $lowIncome['dependents'] ?? [];
+        unset($lowIncome['dependents']);
+
+        $record = LowIncomeCertificate::query()->updateOrCreate(
             ['certificate_id' => $certificateId],
             $lowIncome,
         );
+
+        LowIncomeCertificateDependent::query()->where('low_income_certificate_id', $record->low_income_certificate_id)->delete();
+
+        foreach ($dependents as $dependent) {
+            LowIncomeCertificateDependent::query()->create([
+                'low_income_certificate_id' => $record->low_income_certificate_id,
+                'resident_id' => $dependent['resident_id'] ?? null,
+                'dependent_name' => $dependent['dependent_name'],
+            ]);
+        }
     }
 
     private function escapeLike(string $value): string

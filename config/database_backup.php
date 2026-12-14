@@ -46,11 +46,12 @@ return [
     |--------------------------------------------------------------------------
     |
     | A paper copy cannot comfortably hold every row of a large table. Excel
-    | and SQL include the full table.
+    | and SQL include the full table. The PDF renderer needs about 150 MB
+    | for 25 rows of every table; higher limits ran out of memory.
     |
     */
 
-    'pdf_row_limit' => 300,
+    'pdf_row_limit' => 25,
 
     'max_upload_kilobytes' => 32768,
 

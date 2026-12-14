@@ -134,6 +134,15 @@ export function useAuth() {
 
     const isEncoder = computed(() => roles.value.includes(ROLES.ENCODER));
 
+    /** Same rule as the server: Non-Editing Staff cannot verify residents unless also Super Admin. */
+    const canVerifyResidents = computed(() => {
+        if (roles.value.includes(ROLES.GUEST) && !isSuperAdmin.value) {
+            return false;
+        }
+
+        return roles.value.includes(ROLES.ADMIN) || permissions.value.includes('resident.update');
+    });
+
     function hasAnyPermission(requiredPermissions) {
         return requiredPermissions.some((permission) => hasPermission(permission));
     }
@@ -171,6 +180,7 @@ export function useAuth() {
         mustChangePassword,
         isGuest,
         isEncoder,
+        canVerifyResidents,
         isSuperAdmin,
         isSystemAdministrator,
         initialize,

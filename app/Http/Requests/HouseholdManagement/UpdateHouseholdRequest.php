@@ -39,7 +39,7 @@ class UpdateHouseholdRequest extends FormRequest
         return [
             'clan_id' => ['sometimes', 'nullable', 'integer', Rule::exists('clan', 'clan_id')],
             'street_id' => ['sometimes', 'integer', Rule::exists('street', 'street_id')],
-            'house_number' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:2147483647'],
+            'house_number' => ['sometimes', 'nullable', 'string', 'max:45', 'regex:/^[A-Za-z0-9][A-Za-z0-9 ,.\/&-]*$/'],
             'number_of_house_story' => ['sometimes', 'required', 'integer', 'min:1', 'max:50'],
             'has_basement' => ['sometimes', 'required', 'boolean'],
             'number_of_basement_level' => [
@@ -74,9 +74,8 @@ class UpdateHouseholdRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'house_number.integer' => 'House number must contain numbers only.',
-            'house_number.min' => 'House number must contain numbers only.',
-            'house_number.max' => 'House number is too large.',
+            'house_number.regex' => 'House number can use letters, numbers, spaces, and , / & . - only.',
+            'house_number.max' => 'House number must be 45 characters or fewer.',
             'clan_id.exists' => 'The selected clan does not exist.',
             'street_id.exists' => 'The selected street does not exist.',
             'household_status_id.exists' => 'The selected household status does not exist.',

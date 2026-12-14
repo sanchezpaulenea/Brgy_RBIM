@@ -18,6 +18,7 @@ use App\Http\Controllers\Logs\AuditLogController;
 use App\Http\Controllers\Logs\UserLogController;
 use App\Http\Controllers\Lookups\LookupController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ResidentFlagController;
 use App\Http\Controllers\ResidentManagement\Ctc\CtcController;
 use App\Http\Controllers\ResidentManagement\Demographic\EthnicityController;
 use App\Http\Controllers\ResidentManagement\Demographic\NationalityController;
@@ -25,6 +26,8 @@ use App\Http\Controllers\ResidentManagement\Demographic\ReligionController;
 use App\Http\Controllers\ResidentManagement\Demographic\ResidentController;
 use App\Http\Controllers\ResidentManagement\Economic\EconomicController;
 use App\Http\Controllers\ResidentManagement\Education\EducationController;
+use App\Http\Controllers\ResidentManagement\Education\SchoolController;
+use App\Http\Controllers\ResidentManagement\Demographic\SupportingDocumentController;
 use App\Http\Controllers\ResidentManagement\Health\DisabilityController;
 use App\Http\Controllers\ResidentManagement\Health\HealthController;
 use App\Http\Controllers\ResidentManagement\Health\HealthLookupWriteController;
@@ -71,11 +74,17 @@ Route::prefix('v1')->group(function () {
 
         Route::get('residents', [ResidentController::class, 'index'])->name('residents.index');
         Route::post('residents', [ResidentController::class, 'store'])->name('residents.store');
+        Route::get('residents/verifier-options', [ResidentController::class, 'verifierOptions'])->name('residents.verifier-options');
+        Route::patch('residents/{resident}/verification', [ResidentController::class, 'updateVerification'])->name('residents.verification.update');
         Route::get('residents/{resident}', [ResidentController::class, 'show'])->name('residents.show');
         Route::patch('residents/{resident}', [ResidentController::class, 'update'])->name('residents.update');
 
         Route::post('residents/{resident}/education', [EducationController::class, 'store'])->name('residents.education.store');
         Route::patch('educations/{education}', [EducationController::class, 'update'])->name('educations.update');
+        Route::get('schools', [SchoolController::class, 'index'])->name('schools.index');
+        Route::post('schools', [SchoolController::class, 'store'])->name('schools.store');
+        Route::get('supporting-documents', [SupportingDocumentController::class, 'index'])->name('supporting-documents.index');
+        Route::post('supporting-documents', [SupportingDocumentController::class, 'store'])->name('supporting-documents.store');
         Route::post('residents/{resident}/economic', [EconomicController::class, 'store'])->name('residents.economic.store');
         Route::patch('economics/{economic}', [EconomicController::class, 'update'])->name('economics.update');
         Route::post('residents/{resident}/infant-health', [InfantHealthController::class, 'store'])->name('residents.infant-health.store');
@@ -109,7 +118,10 @@ Route::prefix('v1')->group(function () {
         Route::get('certificates/types', [CertificateController::class, 'types'])->name('certificates.types');
         Route::get('certificates/history', [CertificateController::class, 'historyIndex'])->name('certificates.history');
         Route::get('certificates/residents', [CertificateController::class, 'residents'])->name('certificates.residents');
+        Route::get('certificates/candidates', [CertificateController::class, 'candidates'])->name('certificates.candidates');
         Route::get('certificates/residents/{resident}/history', [CertificateController::class, 'history'])->name('certificates.residents.history');
+        Route::get('certificates/residents/{resident}/eligibility', [CertificateController::class, 'eligibility'])->name('certificates.residents.eligibility');
+        Route::get('certificates/residents/{resident}/related', [CertificateController::class, 'related'])->name('certificates.residents.related');
         Route::post('certificates/preview', [CertificateController::class, 'preview'])->name('certificates.preview');
         Route::post('certificates', [CertificateController::class, 'store'])->name('certificates.store');
         Route::patch('certificates/{certificate}', [CertificateController::class, 'update'])->name('certificates.update');
@@ -170,6 +182,11 @@ Route::prefix('v1')->group(function () {
         Route::get('dashboard/stats/{statistic}', [CensusDashboardController::class, 'show'])->name('dashboard.stats.show');
         Route::get('dashboard/statistics/overview', [DashboardController::class, 'overview'])->name('dashboard.statistics.overview');
         Route::get('dashboard/statistics', [DashboardController::class, 'statistics'])->name('dashboard.statistics');
+        Route::patch('dashboard/preferences', [CensusDashboardController::class, 'preferences'])->name('dashboard.preferences');
+
+        Route::get('flags', [ResidentFlagController::class, 'index'])->name('flags.index');
+        Route::post('flags/snooze', [ResidentFlagController::class, 'snooze'])->name('flags.snooze');
+        Route::delete('flags/snooze', [ResidentFlagController::class, 'unsnooze'])->name('flags.unsnooze');
 
         Route::middleware('system.admin')->group(function () {
             Route::get('users/create-options', [UserController::class, 'createOptions'])->name('users.create-options');
@@ -187,6 +204,7 @@ Route::prefix('v1')->group(function () {
             Route::get('role-permissions', [RolePermissionController::class, 'index'])->name('role-permissions.index');
 
             Route::get('barangay-personnel', [PersonnelController::class, 'index'])->name('barangay-personnel.index');
+            Route::get('barangay-personnel/resident-candidates', [PersonnelController::class, 'residentCandidates'])->name('barangay-personnel.resident-candidates');
             Route::post('barangay-personnel', [PersonnelController::class, 'store'])->name('barangay-personnel.store');
             Route::patch('barangay-personnel/{personnel}', [PersonnelController::class, 'update'])->name('barangay-personnel.update');
 

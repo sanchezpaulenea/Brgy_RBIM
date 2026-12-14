@@ -47,8 +47,8 @@ trait NormalizesHouseholdAddress
 
     protected function normalizeHouseNumber(mixed $value): mixed
     {
-        if (is_int($value)) {
-            return $value;
+        if (is_int($value) || is_float($value)) {
+            $value = (string) $value;
         }
 
         if (! is_string($value)) {
@@ -59,10 +59,6 @@ trait NormalizesHouseholdAddress
 
         if ($formatted === '' || $this->isNotApplicableAddress($formatted)) {
             return null;
-        }
-
-        if (preg_match('/^\d+$/', $formatted) === 1) {
-            return (int) $formatted;
         }
 
         return $formatted;

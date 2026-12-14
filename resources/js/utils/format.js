@@ -86,6 +86,8 @@ const SETTING_LABELS = {
     user_log_retention_days: 'User Log Retention Days',
     punong_barangay_name: 'Punong Barangay Name',
     punong_barangay_signature: 'Punong Barangay Signature',
+    low_income_annual_threshold: 'Annual Income Threshold (Family)',
+    low_income_family_size: 'Family Size for the Annual Threshold',
 };
 
 export function formatSettingLabel(key) {

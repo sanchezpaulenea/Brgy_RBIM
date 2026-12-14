@@ -192,7 +192,9 @@ class HouseholdQuestionsService
                 ->all(),
             'intend_to_stay_brgy_id' => $questions->intendToStay?->intend_to_stay_brgy_id,
             'intend_to_stay_brgy' => $questions->intendToStay?->barangay?->barangay_name,
+            'intend_to_stay_municipality_id' => $questions->intendToStay?->barangay?->municipality_city_id,
             'intend_to_stay_municipality' => $questions->intendToStay?->barangay?->municipalityCity?->municipality_city_name,
+            'intend_to_stay_province_id' => $questions->intendToStay?->barangay?->municipalityCity?->province_id,
             'intend_to_stay_province' => $questions->intendToStay?->barangay?->municipalityCity?->province?->province_name,
         ];
     }
@@ -351,7 +353,9 @@ class HouseholdQuestionsService
         return array_key_exists('intend_to_stay_brgy', $data)
             || array_key_exists('intend_to_stay_municipality', $data)
             || array_key_exists('intend_to_stay_province', $data)
-            || array_key_exists('intend_to_stay_brgy_id', $data);
+            || array_key_exists('intend_to_stay_brgy_id', $data)
+            || array_key_exists('intend_to_stay_municipality_id', $data)
+            || array_key_exists('intend_to_stay_province_id', $data);
     }
 
     /**

@@ -178,3 +178,22 @@ export async function updateSkills(skillsId, payload) {
 
     return data.item;
 }
+
+export async function fetchVerifierOptions({ householdId = null, clanId = null, residentId = null, search = '' }) {
+    const { data } = await http.get('/residents/verifier-options', {
+        params: compactParams({
+            household_id: householdId,
+            clan_id: clanId,
+            resident_id: residentId,
+            search,
+        }),
+    });
+
+    return data ?? { household: [], clan: [], clan_name: null, min_age: 18 };
+}
+
+export async function updateVerification(residentId, payload) {
+    const { data } = await http.patch(`/residents/${residentId}/verification`, payload);
+
+    return data.item;
+}

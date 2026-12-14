@@ -30,3 +30,9 @@ export async function exportCensusStatistic(statId, params) {
     link.remove();
     URL.revokeObjectURL(url);
 }
+
+export async function saveDashboardPreferences(hiddenSections) {
+    const { data } = await http.patch('/dashboard/preferences', { hidden_sections: hiddenSections });
+
+    return data.hidden_sections ?? [];
+}

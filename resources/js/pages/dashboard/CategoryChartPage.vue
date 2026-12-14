@@ -316,9 +316,11 @@ const populationSection = computed(() => {
 });
 const showsPopulationFilters = computed(() => populationSection.value !== null);
 const overviewTitle = computed(() => `${chart.value?.title || 'Records'} Overview`);
+// Age Distribution already splits residents by age, so it has no age group filter.
+const showsAgeGroupFilter = computed(() => chart.value?.key !== 'age');
 const applicableFilterKeys = computed(() => (
     populationSection.value?.key === 'resident'
-        ? ['street', 'clan', 'age', 'sex']
+        ? ['street', 'clan', ...(showsAgeGroupFilter.value ? ['age'] : []), 'sex']
         : ['street', 'clan', ...(HOUSEHOLD_STATISTIC_FILTERS[chart.value?.key] ?? [])]
 ));
 const filterGridClass = computed(() => {
@@ -411,6 +413,11 @@ function panelFilterKeys(panel) {
     }
 
     const filterKeys = new Set(filters.map((filter) => filter.key));
+
+    if (!showsAgeGroupFilter.value) {
+        filterKeys.delete('age');
+    }
+
     const mapped = reportMapping(chart.value.key, panel)?.filter;
 
     if (mapped && filterKeys.has(mapped)) {
@@ -428,7 +435,7 @@ function panelFilterKeys(panel) {
             return [chartMapped];
         }
 
-        return filters.map((filter) => filter.key);
+        return [...filterKeys];
     }
 
     return [];

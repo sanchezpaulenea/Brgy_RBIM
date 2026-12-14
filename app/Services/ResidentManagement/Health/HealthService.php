@@ -222,8 +222,46 @@ class HealthService
         }
 
         $data['pwd_id_number'] = ValidPwdIdNumber::normalize($data['pwd_id_number']);
+        $this->ensurePwdIdColumnCanStore($data['pwd_id_number']);
 
         return $data;
+    }
+
+    /**
+     * The imported column is INT, whose largest value is 2,147,483,647.
+     * A 16-digit PWD ID cannot fit there. Widen the column in place so the
+     * existing cloud database keeps its rows and can store the full ID.
+     */
+    private function ensurePwdIdColumnCanStore(mixed $pwdId): void
+    {
+        if ($pwdId === null || $pwdId === '') {
+            return;
+        }
+
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
+        static $ready = false;
+
+        if ($ready) {
+            return;
+        }
+
+        $row = DB::selectOne(
+            'SELECT COLUMN_TYPE AS type
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            [DB::getDatabaseName(), 'health', 'pwd_id_number'],
+        );
+
+        $type = is_object($row) ? strtolower((string) $row->type) : '';
+
+        if ($type !== '' && ! str_starts_with($type, 'varchar') && ! str_starts_with($type, 'char')) {
+            DB::statement('ALTER TABLE `health` MODIFY `pwd_id_number` VARCHAR(45) NULL');
+        }
+
+        $ready = true;
     }
 
     /**

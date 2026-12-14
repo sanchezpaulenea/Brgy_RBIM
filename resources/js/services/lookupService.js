@@ -237,3 +237,27 @@ export async function createSex(payload) {
 export function fetchUserStatuses() {
     return getOnce('/user-statuses', (data) => data.items);
 }
+
+export async function searchSchools(term) {
+    const { data } = await http.get('/schools', { params: { search: term } });
+
+    return data.items ?? [];
+}
+
+export async function createSchool(schoolName) {
+    const { data } = await http.post('/schools', { school_name: schoolName });
+
+    return data.item;
+}
+
+export async function searchSupportingDocuments(term) {
+    const { data } = await http.get('/supporting-documents', { params: { search: term } });
+
+    return data.items ?? [];
+}
+
+export async function createSupportingDocument(name) {
+    const { data } = await http.post('/supporting-documents', { supporting_document_name: name });
+
+    return data.item;
+}

@@ -95,9 +95,10 @@ export function digitsOnly(value) {
     return String(value ?? '').replace(/\D/g, '');
 }
 
-export const HOUSE_NUMBER_ERROR = 'House number must contain numbers only.';
+export const HOUSE_NUMBER_ERROR = 'House number can use letters, numbers, spaces, and , / & . - only.';
 
 const NOT_APPLICABLE_HOUSE_NUMBER = /^(n\/?a|n\.a\.?|not applicable)$/i;
+const HOUSE_NUMBER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ,.\/&-]*$/;
 
 export function houseNumberValidationError(value) {
     const text = String(value ?? '').trim();
@@ -106,7 +107,7 @@ export function houseNumberValidationError(value) {
         return '';
     }
 
-    if (!/^\d+$/.test(text) || Number(text) > 2147483647) {
+    if (text.length > 45 || !HOUSE_NUMBER_PATTERN.test(text)) {
         return HOUSE_NUMBER_ERROR;
     }
 
@@ -129,10 +130,6 @@ export function optionalHouseNumber(value) {
 
     if (!text || NOT_APPLICABLE_HOUSE_NUMBER.test(text)) {
         return null;
-    }
-
-    if (/^\d+$/.test(text) && Number(text) <= 2147483647) {
-        return Number(text);
     }
 
     return text;
@@ -256,6 +253,9 @@ export const SETTING_INT_RANGES = {
     account_lockout_minutes: { min: 1, max: 1440 },
     session_timeout_minutes: { min: 5, max: 480 },
     audit_log_retention_days: { min: 30, max: 3650 },
+    user_log_retention_days: { min: 30, max: 3650 },
+    low_income_family_size: { min: 1, max: 30 },
+    low_income_annual_threshold: { min: 1, max: 99999999 },
 };
 
 export function placeNameValidationError(value, label, required = true) {

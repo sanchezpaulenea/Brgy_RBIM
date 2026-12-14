@@ -18,6 +18,57 @@
                     Fields marked with <span class="rbim-required">*</span> are required.
                 </p>
                 <form class="mt-4 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="handleSave">
+                    <div v-if="!editingId" class="sm:col-span-2 space-y-2">
+                        <label for="personnel-resident-search" class="rbim-label">
+                            Resident<span class="rbim-required" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                            id="personnel-resident-search"
+                            v-model="residentSearch"
+                            type="search"
+                            class="rbim-input rbim-search"
+                            :class="{ 'rbim-input-error': formErrors.resident_id }"
+                            placeholder="Search a registered resident by first, middle or last name"
+                            autocomplete="off"
+                            @input="onResidentSearch"
+                        >
+                        <p class="rbim-hint">
+                            {{ isSkPosition
+                                ? 'SK officials must be 15 to 21 years old, registered SK voters of the barangay, and residents for at least 1 year.'
+                                : 'Personnel must be 18 or older, verified, Filipino, registered voters of the barangay, and residents for at least 1 year.' }}
+                        </p>
+                        <p v-if="formErrors.resident_id" class="rbim-error">{{ formErrors.resident_id }}</p>
+                        <p v-if="searchingResidents" class="text-sm text-slate-500">Searching residents...</p>
+                        <ul v-else-if="residentResults.length" class="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+                            <li
+                                v-for="candidate in residentResults"
+                                :key="candidate.resident_id"
+                                class="flex items-start justify-between gap-3 px-3 py-2"
+                                :class="Number(form.resident_id) === candidate.resident_id ? 'bg-brand/5' : ''"
+                            >
+                                <div class="min-w-0">
+                                    <p class="text-sm font-medium text-slate-900">
+                                        {{ candidate.name }}
+                                        <span class="font-normal text-slate-500">{{ candidate.age !== null ? `· ${candidate.age} yrs` : '' }}</span>
+                                    </p>
+                                    <ul v-if="candidateIssues(candidate).length" class="mt-1 list-disc pl-4 text-xs text-red-700">
+                                        <li v-for="issue in candidateIssues(candidate)" :key="issue">{{ issue }}</li>
+                                    </ul>
+                                    <p v-else class="mt-1 text-xs text-emerald-700">Eligible for this position.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="rbim-btn-outline shrink-0 px-3 py-1.5 text-xs"
+                                    :disabled="candidateIssues(candidate).length > 0"
+                                    @click="selectResident(candidate)"
+                                >
+                                    {{ Number(form.resident_id) === candidate.resident_id ? 'Selected' : 'Select' }}
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else-if="residentSearch.trim().length >= 2" class="text-sm text-slate-500">No resident matches this search.</p>
+                    </div>
+                    <template v-if="editingId">
                     <div>
                         <label for="personnel_last_name" class="rbim-label">
                             Last name<span class="rbim-required" aria-hidden="true">*</span>
@@ -106,6 +157,7 @@
                         </select>
                         <p v-if="formErrors.sex_id" class="rbim-error">{{ formErrors.sex_id }}</p>
                     </div>
+                    </template>
                     <div class="sm:col-span-2">
                         <PositionCombobox
                             v-model="form.position_id"
@@ -256,6 +308,7 @@ const SEX_OPTIONS = [
 ];
 
 const emptyForm = () => ({
+    resident_id: null,
     personnel_last_name: '',
     personnel_first_name: '',
     personnel_middle_name: '',
@@ -298,6 +351,53 @@ const confirm = reactive({
     variant: 'primary',
     onConfirm: null,
 });
+
+const residentSearch = ref('');
+const residentResults = ref([]);
+const searchingResidents = ref(false);
+let residentSearchTimer = null;
+
+/** SK positions use the SK age and voter rules. */
+const isSkPosition = computed(() => {
+    const matched = positions.value.find((position) => Number(position.id) === Number(form.position_id));
+    const name = String(matched?.label ?? form.position_name ?? '').toLowerCase();
+
+    return /\bsk\b/.test(name) || name.includes('sangguniang kabataan');
+});
+
+function candidateIssues(candidate) {
+    return (isSkPosition.value ? candidate.sk_issues : candidate.general_issues) ?? [];
+}
+
+function onResidentSearch() {
+    clearTimeout(residentSearchTimer);
+    delete formErrors.resident_id;
+    const term = residentSearch.value.trim();
+
+    if (term.length < 2) {
+        residentResults.value = [];
+
+        return;
+    }
+
+    residentSearchTimer = setTimeout(async () => {
+        searchingResidents.value = true;
+
+        try {
+            residentResults.value = await personnelService.searchResidentCandidates(term);
+        } catch (err) {
+            formErrors.resident_id = extractErrorMessage(err, 'Unable to search residents.');
+        } finally {
+            searchingResidents.value = false;
+        }
+    }, 300);
+}
+
+function selectResident(candidate) {
+    form.resident_id = candidate.resident_id;
+    form.personnel_first_name = candidate.name;
+    delete formErrors.resident_id;
+}
 
 const canCreate = computed(() => hasPermission('personnel.create'));
 const canUpdate = computed(() => hasPermission('personnel.update'));
@@ -390,6 +490,8 @@ function validateName(field, label, required = false) {
 
 function resetForm() {
     editingId.value = null;
+    residentSearch.value = '';
+    residentResults.value = [];
     Object.assign(form, emptyForm());
     clearFormErrors();
 }
@@ -436,15 +538,21 @@ function buildPayload(confirmDuplicate = false) {
         || position.label.toLowerCase() === form.position_name.trim().toLowerCase()
     ));
 
-    const payload = {
-        personnel_last_name: form.personnel_last_name.trim(),
-        personnel_first_name: form.personnel_first_name.trim(),
-        personnel_middle_name: form.personnel_middle_name.trim(),
-        personnel_suffix_id: Number(form.personnel_suffix_id),
-        personnel_date_of_birth: form.personnel_date_of_birth,
-        sex_id: Number(form.sex_id),
-        confirm_duplicate: confirmDuplicate,
-    };
+    // A new personnel record takes its name, birth date and sex from the resident.
+    const payload = editingId.value
+        ? {
+            personnel_last_name: form.personnel_last_name.trim(),
+            personnel_first_name: form.personnel_first_name.trim(),
+            personnel_middle_name: form.personnel_middle_name.trim(),
+            personnel_suffix_id: Number(form.personnel_suffix_id),
+            personnel_date_of_birth: form.personnel_date_of_birth,
+            sex_id: Number(form.sex_id),
+            confirm_duplicate: confirmDuplicate,
+        }
+        : {
+            resident_id: Number(form.resident_id),
+            confirm_duplicate: confirmDuplicate,
+        };
 
     if (editingId.value) {
         payload.personnel_status_id = Number(form.personnel_status_id);
@@ -483,9 +591,7 @@ async function savePersonnel(confirmDuplicate = false) {
             await personnelService.updatePersonnel(editingId.value, payload);
             successMessage.value = 'Personnel updated successfully.';
         } else {
-            const fullName = [form.personnel_first_name.trim(), form.personnel_last_name.trim()]
-                .filter(Boolean)
-                .join(' ');
+            const fullName = form.personnel_first_name.trim();
             const allowed = await askConfirm({
                 title: 'Create personnel',
                 message: `Create personnel record for ${fullName}?`,
@@ -552,20 +658,30 @@ function duplicateNameMatch() {
 async function handleSave() {
     clearFormErrors();
 
-    validateName('personnel_last_name', 'Last name', true);
-    validateName('personnel_first_name', 'First name', true);
-    validateName('personnel_middle_name', 'Middle name');
+    if (editingId.value) {
+        validateName('personnel_last_name', 'Last name', true);
+        validateName('personnel_first_name', 'First name', true);
+        validateName('personnel_middle_name', 'Middle name');
 
-    if (!form.personnel_suffix_id) {
-        formErrors.personnel_suffix_id = 'Suffix is required.';
-    }
+        if (!form.personnel_suffix_id) {
+            formErrors.personnel_suffix_id = 'Suffix is required.';
+        }
 
-    if (!form.personnel_date_of_birth) {
-        formErrors.personnel_date_of_birth = 'Date of birth is required.';
-    }
+        if (!form.personnel_date_of_birth) {
+            formErrors.personnel_date_of_birth = 'Date of birth is required.';
+        }
 
-    if (!form.sex_id) {
-        formErrors.sex_id = 'Gender is required.';
+        if (!form.sex_id) {
+            formErrors.sex_id = 'Gender is required.';
+        }
+    } else if (!form.resident_id) {
+        formErrors.resident_id = 'Search and select the resident to register as personnel.';
+    } else {
+        const picked = residentResults.value.find((row) => row.resident_id === Number(form.resident_id));
+
+        if (picked && candidateIssues(picked).length) {
+            formErrors.resident_id = `This resident cannot be registered for this position: ${candidateIssues(picked).join(' ')}`;
+        }
     }
 
     if (!form.position_id && !form.position_name.trim()) {
