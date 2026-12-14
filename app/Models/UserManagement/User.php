@@ -328,21 +328,8 @@ class User extends Authenticatable
     }
 
     /**
-     * Confirming a resident's identity is an edit, so Non-Editing Staff
-     * cannot do it, even with Admin. Super Admin still takes precedence.
-     */
-    public function canVerifyResidents(): bool
-    {
-        if ($this->hasRole(Role::GUEST) && ! $this->isSuperAdmin()) {
-            return false;
-        }
-
-        return $this->isAdmin() || $this->hasPermission('resident.update');
-    }
-
-    /**
      * Whether the user holds a system administrator role (Admin or Super Admin).
-     * Super Admin takes precedence over Non-Editing Staff when both roles are assigned.
+     * Super Admin takes precedence over Guest when both roles are assigned.
      */
     public function isSystemAdministrator(): bool
     {

@@ -66,24 +66,6 @@
                         @update:query="rememberSchoolBarangayLabel"
                     />
                 </div>
-                <div class="sm:col-span-2">
-                    <LookupCombobox
-                        :model-value="form.school_id"
-                        :options="schoolOptions"
-                        :search="searchSchools"
-                        can-create
-                        :max-length="150"
-                        label="School/University Name"
-                        placeholder="Search school or university"
-                        :input-id="`${idPrefix}-school_id`"
-                        :display-value="form.school_label || ''"
-                        :error="errors.school_id || schoolError"
-                        hint="Type at least 2 letters to search. If the school is not listed, choose Add to save it."
-                        @update:model-value="selectSchool"
-                        @update:query="rememberSchoolLabel"
-                        @create="addSchool"
-                    />
-                </div>
             </template>
             <p
                 v-if="!educationRelevance.highest_level && !educationRelevance.enrollment"
@@ -599,8 +581,7 @@
                         v-model="form.duration_of_stay"
                         label="Until When Does the Resident Intend to Stay"
                         :input-id="`${idPrefix}-duration_of_stay`"
-                        placeholder="MM/YYYY"
-                        precision="month"
+                        placeholder="MM/DD/YYYY"
                         required
                         :max="intendStayMax"
                         :show-age="false"
@@ -744,7 +725,7 @@ const props = defineProps({
 });
 
 const todayIso = new Date().toISOString().slice(0, 10);
-const intendStayMax = `${new Date().getFullYear() + 30}-12-01`;
+const intendStayMax = `${new Date().getFullYear() + 30}-12-31`;
 
 const educationRelevance = computed(() => educationFieldRelevance(props.resident));
 
@@ -785,55 +766,6 @@ function rememberSchoolBarangayLabel(label) {
 
 function searchSchoolBarangays(term) {
     return lookupService.searchBarangays(term);
-}
-
-const schoolError = ref('');
-
-const schoolOptions = computed(() => {
-    const id = Number(props.form.school_id);
-    const label = String(props.form.school_label ?? '').trim();
-
-    if (!Number.isInteger(id) || id <= 0 || label === '') {
-        return [];
-    }
-
-    return [{ id, label }];
-});
-
-function selectSchool(id) {
-    props.form.school_id = id || '';
-
-    if (!id) {
-        props.form.school_label = '';
-    }
-
-    schoolError.value = '';
-    delete props.errors.school_id;
-}
-
-function rememberSchoolLabel(label) {
-    if (props.form.school_id) {
-        props.form.school_label = label;
-    }
-}
-
-function searchSchools(term) {
-    return lookupService.searchSchools(term);
-}
-
-async function addSchool(name) {
-    schoolError.value = '';
-
-    try {
-        const item = await lookupService.createSchool(name);
-        props.form.school_id = item.id;
-        props.form.school_label = item.label;
-        delete props.errors.school_id;
-    } catch (err) {
-        schoolError.value = err?.response?.data?.errors?.school_name?.[0]
-            ?? err?.response?.data?.message
-            ?? 'Unable to add this school.';
-    }
 }
 
 const voterBarangayResults = ref([]);

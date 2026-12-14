@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brgy RBIM Defense Guide — Visual Study Reference</title>
+<style>
+  :root {
+    --ink: #1a2332;
+    --ink-soft: #3d4a5c;
+    --muted: #6b7a8d;
+    --paper: #f7f4ef;
+    --card: #ffffff;
+    --line: #d8d2c8;
+    --accent: #0d6e6e;
+    --accent-soft: #e6f3f3;
+    --accent-dark: #085050;
+    --gold: #b8860b;
+    --gold-soft: #fbf3dc;
+    --coral: #c45c26;
+    --coral-soft: #fcebdf;
+    --blue: #2a5f9e;
+    --blue-soft: #e8f0fa;
+    --green: #2d7a4f;
+    --green-soft: #e5f4eb;
+    --purple: #5c4a8a;
+    --purple-soft: #efeaf8;
+    --danger: #a33b3b;
+    --danger-soft: #f8e8e8;
+    --encoder: #0d6e6e;
+    --admin: #2a5f9e;
+    --super: #5c4a8a;
+    --guest: #6b7a8d;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html { font-size: 10.5pt; }
+  body {
+    font-family: 'Segoe UI', 'Candara', 'Calibri', system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .page-break { page-break-before: always; break-before: page; }
+  .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+  .keep-with-next { page-break-after: avoid; }
+
+  /* ─── COVER ─── */
+  .cover {
+    min-height: 297mm;
+    height: 297mm;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(13,110,110,.18), transparent),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(184,134,11,.15), transparent),
+      linear-gradient(165deg, #0a3d3d 0%, #0d6e6e 35%, #1a4a5c 70%, #1a2332 100%);
+    color: #fff;
+    padding: 42px 40px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .cover::before {
+    content: '';
+    position: absolute;
+    inset: 24px;
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .cover-eyebrow {
+    font-size: .75rem;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    opacity: .7;
+    font-weight: 600;
+  }
+  .cover h1 {
+    font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+    font-size: 3.4rem;
+    line-height: 1.05;
+    margin: 18px 0 12px;
+    font-weight: 700;
+    max-width: 14ch;
+  }
+  .cover-sub {
+    font-size: 1.15rem;
+    opacity: .85;
+    max-width: 42ch;
+    line-height: 1.5;
+  }
+  .cover-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 40px;
+  }
+  .cover-stat {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .cover-stat .num {
+    font-family: Georgia, 'Palatino Linotype', serif;
+    font-size: 1.8rem;
+    display: block;
+  }
+  .cover-stat .lbl {
+    font-size: .72rem;
+    opacity: .7;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .cover-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-top: 1px solid rgba(255,255,255,.15);
+    padding-top: 20px;
+    margin-top: 36px;
+    font-size: .8rem;
+    opacity: .75;
+  }
+
+  /* ─── LAYOUT ─── */
+  .content {
+    padding: 16mm 14mm 18mm;
+  }
+  .section { margin-bottom: 22px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2.5px solid var(--accent);
+  }
+  .section-num {
+    font-family: Georgia, 'Palatino Linotype', serif;
+    font-size: 1.6rem;
+    color: var(--accent);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .section-head h2 {
+    font-family: Georgia, 'Palatino Linotype', serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .section-tag {
+    margin-left: auto;
+    font-size: .65rem;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-family: Georgia, 'Palatino Linotype', serif;
+    font-size: 1.05rem;
+    margin: 16px 0 8px;
+    color: var(--accent-dark);
+  }
+  h4 {
+    font-size: .88rem;
+    font-weight: 700;
+    margin: 10px 0 6px;
+    color: var(--ink);
+  }
+  p { margin-bottom: 8px; color: var(--ink-soft); }
+  .lead { font-size: 1.02rem; color: var(--ink); }
+
+  code, .mono {
+    font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+    font-size: .78em;
+    background: #eeeae3;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  .mono-block {
+    font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+    font-size: .72rem;
+    background: #1a2332;
+    color: #d4e0ec;
+    padding: 12px 14px;
+    border-radius: 8px;
+    overflow: hidden;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  /* ─── CARDS / GRIDS ─── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .card.accent { border-left: 4px solid var(--accent); }
+  .card.gold { border-left: 4px solid var(--gold); background: var(--gold-soft); }
+  .card.coral { border-left: 4px solid var(--coral); background: var(--coral-soft); }
+  .card.blue { border-left: 4px solid var(--blue); background: var(--blue-soft); }
+  .card.green { border-left: 4px solid var(--green); background: var(--green-soft); }
+  .card.purple { border-left: 4px solid var(--purple); background: var(--purple-soft); }
+  .card.danger { border-left: 4px solid var(--danger); background: var(--danger-soft); }
+  .card h4 { margin-top: 0; }
+  .card p:last-child { margin-bottom: 0; }
+
+  .pill {
+    display: inline-block;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 99px;
+    margin-bottom: 6px;
+  }
+  .pill.teal { background: var(--accent-soft); color: var(--accent-dark); }
+  .pill.gold { background: var(--gold-soft); color: #7a5a00; }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.coral { background: var(--coral-soft); color: var(--coral); }
+  .pill.purple { background: var(--purple-soft); color: var(--purple); }
+  .pill.danger { background: var(--danger-soft); color: var(--danger); }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+
+  /* ─── TABLES ─── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .78rem;
+    margin: 8px 0 12px;
+    background: var(--card);
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--accent-dark);
+    color: #fff;
+    font-weight: 600;
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  tr:nth-child(even) td { background: #faf8f4; }
+  td.yes { color: var(--green); font-weight: 700; text-align: center; }
+  td.no { color: #ccc; text-align: center; }
+  .tiny { font-size: .7rem; }
+
+  /* ─── CALLOUTS ─── */
+  .callout {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 10px 0;
+    border: 1px solid;
+  }
+  .callout.remember {
+    background: var(--gold-soft);
+    border-color: #e0c76a;
+  }
+  .callout.warn {
+    background: var(--danger-soft);
+    border-color: #d9a0a0;
+  }
+  .callout.tip {
+    background: var(--accent-soft);
+    border-color: #9ccfcf;
+  }
+  .callout.say {
+    background: var(--blue-soft);
+    border-color: #9bb8d9;
+  }
+  .callout strong.label {
+    display: block;
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 4px;
+  }
+
+  /* ─── DIAGRAMS ─── */
+  .diagram {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 10px 0 14px;
+  }
+  .diagram-title {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  /* Layer stack */
+  .layers { display: flex; flex-direction: column; gap: 6px; }
+  .layer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: #fff;
+    font-weight: 600;
+    font-size: .82rem;
+  }
+  .layer .arrow { opacity: .5; font-size: .7rem; }
+  .layer .detail { font-weight: 400; opacity: .85; font-size: .72rem; margin-left: auto; }
+  .l1 { background: #0d6e6e; }
+  .l2 { background: #1a7a7a; }
+  .l3 { background: #2a5f9e; }
+  .l4 { background: #3a6f9e; }
+  .l5 { background: #5c4a8a; }
+  .l6 { background: #6a5a9a; }
+  .l7 { background: #7a4a3a; }
+  .l8 { background: #1a2332; }
+
+  /* Flow steps */
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    margin: 8px 0;
+  }
+  .flow-step {
+    flex: 1 1 0;
+    min-width: 70px;
+    background: var(--accent-soft);
+    border: 1px solid #9ccfcf;
+    padding: 8px 6px;
+    text-align: center;
+    font-size: .68rem;
+    position: relative;
+    font-weight: 600;
+  }
+  .flow-step:not(:last-child)::after {
+    content: '›';
+    position: absolute;
+    right: -7px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    background: var(--paper);
+    color: var(--accent);
+    font-size: 1rem;
+    font-weight: 700;
+    width: 14px;
+    text-align: center;
+  }
+  .flow-step .n {
+    display: block;
+    font-family: Georgia, 'Palatino Linotype', serif;
+    font-size: .95rem;
+    color: var(--accent-dark);
+  }
+
+  /* Concept map nodes */
+  .cmap {
+    display: grid;
+    grid-template-columns: 1.1fr .15fr 1.1fr .15fr 1.1fr;
+    align-items: center;
+    gap: 4px;
+    margin: 8px 0;
+  }
+  .cmap-node {
+    background: var(--card);
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+    font-size: .78rem;
+    font-weight: 600;
+  }
+  .cmap-node.soft { border-color: var(--line); background: #faf8f4; }
+  .cmap-node.gold { border-color: var(--gold); background: var(--gold-soft); }
+  .cmap-node.blue { border-color: var(--blue); background: var(--blue-soft); }
+  .cmap-node.purple { border-color: var(--purple); background: var(--purple-soft); }
+  .cmap-arrow {
+    text-align: center;
+    color: var(--muted);
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .cmap-sub {
+    font-size: .65rem;
+    font-weight: 400;
+    color: var(--muted);
+    display: block;
+    margin-top: 3px;
+  }
+
+  /* Role badges */
+  .role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: .68rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    color: #fff;
+  }
+  .role.encoder { background: var(--encoder); }
+  .role.admin { background: var(--admin); }
+  .role.super { background: var(--super); }
+  .role.guest { background: var(--guest); }
+
+  /* ERD boxes */
+  .erd {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .erd-box {
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: .68rem;
+    background: #fff;
+  }
+  .erd-box .head {
+    background: var(--accent-dark);
+    color: #fff;
+    padding: 5px 8px;
+    font-weight: 700;
+    font-family: Consolas, 'Cascadia Mono', monospace;
+    font-size: .72rem;
+  }
+  .erd-box .head.hh { background: var(--accent); }
+  .erd-box .head.res { background: var(--blue); }
+  .erd-box .head.auth { background: var(--purple); }
+  .erd-box .head.cert { background: var(--coral); }
+  .erd-box .body { padding: 6px 8px; line-height: 1.4; color: var(--ink-soft); }
+  .erd-rel {
+    text-align: center;
+    font-size: .65rem;
+    color: var(--muted);
+    padding: 4px;
+    grid-column: 1 / -1;
+  }
+
+  /* Age gate timeline */
+  .age-track {
+    position: relative;
+    margin: 14px 0 8px;
+    padding: 0 4px 28px;
+  }
+  .age-line {
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--blue), var(--gold), var(--coral));
+    border-radius: 99px;
+    margin-bottom: 4px;
+  }
+  .age-marks {
+    display: flex;
+    justify-content: space-between;
+    font-size: .65rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .age-items {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .age-item {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px;
+    font-size: .68rem;
+    text-align: center;
+  }
+  .age-item strong { display: block; color: var(--accent-dark); font-size: .72rem; }
+
+  /* Swimlane flow */
+  .swim {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 8px 0 12px;
+  }
+  .swim-row {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    border-bottom: 1px solid var(--line);
+  }
+  .swim-row:last-child { border-bottom: none; }
+  .swim-lane {
+    background: var(--accent-dark);
+    color: #fff;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: 10px 8px;
+    display: flex;
+    align-items: center;
+  }
+  .swim-lane.fe { background: var(--accent); }
+  .swim-lane.mw { background: var(--blue); }
+  .swim-lane.be { background: var(--purple); }
+  .swim-lane.db { background: #7a4a3a; }
+  .swim-steps {
+    padding: 8px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: .72rem;
+    background: #fff;
+  }
+  .swim-chip {
+    background: #f0ece4;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-weight: 600;
+  }
+  .swim-chip.hl { background: var(--gold-soft); border: 1px solid #e0c76a; }
+  .swim-then { color: var(--muted); font-weight: 700; }
+
+  /* Challenge cards */
+  .challenge {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    align-items: stretch;
+    margin: 8px 0;
+  }
+  .challenge .prob {
+    background: var(--danger-soft);
+    border: 1px solid #d9a0a0;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: .78rem;
+  }
+  .challenge .sol {
+    background: var(--green-soft);
+    border: 1px solid #8fc9a8;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: .78rem;
+  }
+  .challenge .mid {
+    display: flex;
+    align-items: center;
+    font-size: 1.4rem;
+    color: var(--muted);
+  }
+
+  /* Q&A */
+  .qa {
+    border-bottom: 1px solid var(--line);
+    padding: 7px 0;
+    page-break-inside: avoid;
+  }
+  .qa .q {
+    font-weight: 700;
+    font-size: .8rem;
+    color: var(--ink);
+  }
+  .qa .q::before {
+    content: attr(data-n);
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 50%;
+    font-size: .65rem;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .qa .a {
+    font-size: .76rem;
+    color: var(--ink-soft);
+    padding-left: 28px;
+    margin-top: 2px;
+  }
+
+  /* Cheat sheet */
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .cheat-item {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: .74rem;
+  }
+  .cheat-item .k {
+    font-weight: 700;
+    color: var(--accent-dark);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .must-not {
+    counter-reset: must;
+    list-style: none;
+  }
+  .must-not li {
+    counter-increment: must;
+    padding: 7px 10px 7px 36px;
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 5px;
+    font-size: .78rem;
+    page-break-inside: avoid;
+  }
+  .must-not li::before {
+    content: counter(must);
+    position: absolute;
+    left: 8px;
+    top: 7px;
+    width: 20px;
+    height: 20px;
+    background: var(--danger);
+    color: #fff;
+    border-radius: 50%;
+    font-size: .65rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toc {
+    columns: 2;
+    column-gap: 20px;
+    font-size: .82rem;
+  }
+  .toc a {
+    display: block;
+    padding: 4px 0;
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--line);
+  }
+  .toc .tn {
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 6px;
+    font-family: Georgia, 'Palatino Linotype', serif;
+  }
+
+  .footer-note {
+    margin-top: 20px;
+    font-size: .68rem;
+    color: var(--muted);
+    text-align: center;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+
+  .ul-tight { padding-left: 16px; margin: 4px 0 8px; }
+  .ul-tight li { margin-bottom: 3px; font-size: .8rem; color: var(--ink-soft); }
+
+  .matrix-key {
+    display: flex;
+    gap: 12px;
+    font-size: .7rem;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .matrix-key span { display: flex; align-items: center; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════ COVER ═══════════════════════════════════════ -->
+<section class="cover">
+  <div>
+    <div class="cover-eyebrow">Lead Programmer Study Reference</div>
+    <h1>Brgy RBIM Defense Guide</h1>
+    <p class="cover-sub">
+      Registry of Barangay Inhabitants and Migrants — Barangay Happy Hallow, Baguio City.
+      Visual study edition: diagrams, concept maps, and the facts you must not get wrong.
+    </p>
+    <div class="cover-meta">
+      <div class="cover-stat"><span class="num">324</span><span class="lbl">Households live</span></div>
+      <div class="cover-stat"><span class="num">1,292</span><span class="lbl">Residents live</span></div>
+      <div class="cover-stat"><span class="num">88</span><span class="lbl">MySQL tables</span></div>
+      <div class="cover-stat"><span class="num">81</span><span class="lbl">Permissions · 4 roles</span></div>
+      <div class="cover-stat"><span class="num">119</span><span class="lbl">Unique API paths</span></div>
+      <div class="cover-stat"><span class="num">I4</span><span class="lbl">Branch · full system</span></div>
+    </div>
+  </div>
+  <div class="cover-footer">
+    <div>
+      Facts from live DB <strong>brgy_rbim</strong> · 16 Nov 2026<br />
+      Stack: Laravel 13 · Vue 3 · MySQL 8 · Sanctum
+    </div>
+    <div style="text-align:right">
+      PSGC 1430300006<br />
+      Visual study PDF · not a substitute for source
+    </div>
+  </div>
+</section>
+
+<div class="content page-break">
+
+<!-- ═══════════════════════════════════════ TOC ═══════════════════════════════════════ -->
+<section class="section avoid-break">
+  <div class="section-head">
+    <span class="section-num">◈</span>
+    <h2>How to use this guide</h2>
+    <span class="section-tag">Read map</span>
+  </div>
+  <div class="grid-2">
+    <div class="card accent">
+      <span class="pill teal">Study path</span>
+      <h4>Before the panel</h4>
+      <ol class="ul-tight" style="padding-left:18px">
+        <li>Memorize the <strong>10 must-not-get-wrong</strong> facts (last pages).</li>
+        <li>Walk the architecture diagram out loud once.</li>
+        <li>Trace household create + login + certificate eligibility.</li>
+        <li>Know the honest weaknesses — say them in “what / why ok / next”.</li>
+      </ol>
+    </div>
+    <div class="card gold">
+      <span class="pill gold">Format key</span>
+      <h4>What the colors mean</h4>
+      <ul class="ul-tight">
+        <li><strong style="color:var(--accent)">Teal</strong> — architecture / how it works</li>
+        <li><strong style="color:var(--gold)">Gold</strong> — remember / say this</li>
+        <li><strong style="color:var(--danger)">Red</strong> — defects &amp; traps</li>
+        <li><strong style="color:var(--blue)">Blue</strong> — Q&amp;A phrasing</li>
+        <li><strong style="color:var(--green)">Green</strong> — solutions we shipped</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Contents</h3>
+  <div class="toc">
+    <a><span class="tn">01</span> System overview</a>
+    <a><span class="tn">02</span> Tech stack &amp; why</a>
+    <a><span class="tn">03</span> Architecture</a>
+    <a><span class="tn">04</span> Database</a>
+    <a><span class="tn">05</span> Auth, sessions, security</a>
+    <a><span class="tn">06</span> Custom RBAC</a>
+    <a><span class="tn">07</span> Modules</a>
+    <a><span class="tn">08</span> Audit logging</a>
+    <a><span class="tn">09</span> Frontend</a>
+    <a><span class="tn">10</span> Conventions</a>
+    <a><span class="tn">11</span> Data-flow walkthroughs</a>
+    <a><span class="tn">12</span> Challenges &amp; solutions</a>
+    <a><span class="tn">13</span> Known limitations</a>
+    <a><span class="tn">14</span> Deployment</a>
+    <a><span class="tn">15</span> Defense Q&amp;A</a>
+    <a><span class="tn">16</span> Cheat sheet</a>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 1 OVERVIEW ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">01</span>
+    <h2>System overview</h2>
+    <span class="section-tag">Pitch</span>
+  </div>
+
+  <div class="callout say avoid-break">
+    <strong class="label" style="color:var(--blue)">30-second pitch — say this</strong>
+    “This is the resident registry for Barangay Happy Hallow. Staff register a household and its head together, add members, and fill the profiling sections that apply by age and sex. From the same records they print certificates and export reports. Every account action and every changed field is written to an audit log. Access is by role: Encoder, Admin, Super Admin, and Guest.”
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">What the system is — one picture</div>
+    <div class="cmap">
+      <div class="cmap-node">Household + Head<br /><span class="cmap-sub">one transaction</span></div>
+      <div class="cmap-arrow">→</div>
+      <div class="cmap-node soft">Members + 9 sections<br /><span class="cmap-sub">age / sex gated</span></div>
+      <div class="cmap-arrow">→</div>
+      <div class="cmap-node gold">Certificates &amp; Reports<br /><span class="cmap-sub">same source records</span></div>
+    </div>
+    <div style="text-align:center; margin-top:8px; font-size:.72rem; color:var(--muted)">
+      Custom RBAC · Sanctum cookie sessions · Field-level audit log · Vue SPA + Laravel API
+    </div>
+  </div>
+
+  <h3>Users &amp; roles (live)</h3>
+  <div class="grid-4 avoid-break">
+    <div class="card" style="border-top:3px solid var(--encoder)">
+      <span class="role encoder">Encoder</span>
+      <p style="margin-top:8px;font-size:.75rem">Registry create/update, certificates, lookups. <strong>No</strong> reports, <strong>no</strong> user admin.</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--admin)">
+      <span class="role admin">Admin</span>
+      <p style="margin-top:8px;font-size:.75rem">Registry, reports, certificates, settings, audit, backup export. <strong>No</strong> restore, <strong>no</strong> user admin.</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--super)">
+      <span class="role super">Super Admin</span>
+      <p style="margin-top:8px;font-size:.75rem">Users, roles, personnel, settings, backup restore. <strong>No</strong> household/report/cert grants on the role itself.</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--guest)">
+      <span class="role guest">Guest</span>
+      <p style="margin-top:8px;font-size:.75rem">Own password + view/create on most registry. <strong>No</strong> update, delete, certs, reports.</p>
+    </div>
+  </div>
+
+  <table class="avoid-break">
+    <thead><tr><th>Username</th><th>Status</th><th>Enabled roles</th><th>What that means</th></tr></thead>
+    <tbody>
+      <tr><td><code>ellen</code></td><td>Active</td><td><span class="role encoder">Encoder</span> + <span class="role super">Super Admin</span></td><td>Can encode <em>and</em> administer users. Still <strong>no</strong> <code>report.view</code>.</td></tr>
+      <tr><td><code>laila</code></td><td>Active</td><td><span class="role admin">Admin</span> + <span class="role super">Super Admin</span></td><td>Reports + restore + user admin.</td></tr>
+      <tr><td><code>deborah</code></td><td>Active</td><td><span class="role encoder">Encoder</span></td><td>Encoder only.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout remember avoid-break">
+    <strong class="label" style="color:#7a5a00">Trap — Super Admin ≠ god mode</strong>
+    A person with <em>only</em> Super Admin cannot open household pages. <code>isAdmin()</code> is the role name <strong>Admin</strong> only. Permissions are the <strong>union</strong> of every enabled <code>user_role</code>.
+  </div>
+
+  <h3>Increments (from branch names)</h3>
+  <div class="flow avoid-break">
+    <div class="flow-step"><span class="n">I1</span>Users &amp; System Mgmt</div>
+    <div class="flow-step"><span class="n">I2</span>Resident Registration</div>
+    <div class="flow-step"><span class="n">I3</span>Reports &amp; Sys Admin</div>
+    <div class="flow-step" style="background:var(--gold-soft);border-color:#e0c76a"><span class="n">I4</span>Certificates · <em>current</em></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 2 STACK ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">02</span>
+    <h2>Tech stack &amp; why</h2>
+    <span class="section-tag">Choices</span>
+  </div>
+
+  <div class="grid-3">
+    <div class="card accent avoid-break">
+      <span class="pill teal">Backend</span>
+      <h4>PHP 8.4 · Laravel 13.42</h4>
+      <p style="font-size:.78rem">Form Requests, Policies, container-bound repositories. Conditional barangay rules live on the server — Eloquent fits that.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">Frontend</span>
+      <h4>Vue 3.5 · Router 5 · Vite 8</h4>
+      <p style="font-size:.78rem">One long encoding session with wizards. Axios to <code>/api/v1</code> with cookies. No Pinia/Vuex — module composables only.</p>
+    </div>
+    <div class="card purple avoid-break">
+      <span class="pill purple">Data &amp; auth</span>
+      <h4>MySQL 8 · Sanctum 4.4</h4>
+      <p style="font-size:.78rem">Relational FKs <em>are</em> the rules. Stateful cookie sessions (no bearer tokens). Dompdf + Maatwebsite Excel for printables.</p>
+    </div>
+  </div>
+
+  <table class="avoid-break">
+    <thead><tr><th>Piece</th><th>Version</th><th>Why this, not the alternative</th></tr></thead>
+    <tbody>
+      <tr><td>Sanctum cookies</td><td>4.4.0</td><td>First-party SPA. CSRF + logout + idle. Tokens would be a second session design.</td></tr>
+      <tr><td>Custom RBAC</td><td>—</td><td>Need <code>user_role.enable</code>, <code>assigned_by</code>, union of roles, create≠update bypass. Spatie not installed.</td></tr>
+      <tr><td>Tailwind 4</td><td>4.3.3</td><td>One visual language via <code>rbim-*</code> classes. No Vuetify kit.</td></tr>
+      <tr><td>Chart.js</td><td>4.5.1</td><td>Dashboard over same census tables — not a separate BI tool.</td></tr>
+      <tr><td>Dompdf</td><td>3.1.2</td><td>Certificates &amp; report PDFs from Blade we already control.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout tip avoid-break">
+    <strong class="label" style="color:var(--accent-dark)">Runtime from <code>php artisan about</code></strong>
+    env <code>local</code> · debug on · timezone <code>Asia/Manila</code> · cache/session <code>file</code> · queue <code>database</code> · mail <code>log</code> · <code>public/storage</code> link <strong>not</strong> created.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 3 ARCHITECTURE ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">03</span>
+    <h2>Architecture</h2>
+    <span class="section-tag">Diagram</span>
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">Request chain — say this out loud</div>
+    <div class="layers">
+      <div class="layer l1">Vue page / component <span class="detail">wizard, button, form</span></div>
+      <div class="layer l2">services/*.js (Axios) <span class="detail">base /api/v1 · withCredentials</span></div>
+      <div class="layer l3">routes/api.php <span class="detail">auth:sanctum + session.timeout</span></div>
+      <div class="layer l4">Controller (thin) <span class="detail">authorize → call service → JSON</span></div>
+      <div class="layer l5">Form Request → Policy <span class="detail">validate · may this user?</span></div>
+      <div class="layer l6">Service <span class="detail">business rules, transaction, audit</span></div>
+      <div class="layer l7">Repository interface → impl <span class="detail">queries only</span></div>
+      <div class="layer l8">Eloquent → MySQL <span class="detail">← JSON back up the stack</span></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card accent avoid-break">
+      <h4>Why each layer</h4>
+      <ul class="ul-tight">
+        <li><strong>Controller</strong> stays thin — no circular-FK logic here.</li>
+        <li><strong>Form Request</strong> owns input rules; services get <code>validated()</code>.</li>
+        <li><strong>Policy</strong> owns “may this user” with model context + Admin bypass rules.</li>
+        <li><strong>Service</strong> owns age gates, title case, transactions, audit.</li>
+        <li><strong>Repository</strong> owns queries; interfaces bound in <code>RepositoryServiceProvider</code>.</li>
+      </ul>
+    </div>
+    <div class="card blue avoid-break">
+      <h4>Middleware vs policy</h4>
+      <ul class="ul-tight">
+        <li><code>auth:sanctum</code> — logged in?</li>
+        <li><code>session.timeout</code> — account + single session + idle</li>
+        <li><code>system.admin</code> — coarse Admin/Super Admin gate</li>
+        <li><code>permission:</code> alias exists but is <strong>unused</strong> on routes</li>
+        <li>Action checks → <code>$this->authorize()</code> so create/update bypass can differ</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout tip avoid-break">
+    <strong class="label" style="color:var(--accent-dark)">SPA shell</strong>
+    <code>routes/web.php</code> is one line: every browser path returns <code>app</code> Blade. API lives under <code>/api/v1</code>. Intended use is same-origin through Laravel (no app CORS config; Vite proxy not defined).
+  </div>
+
+  <h3>Worked example: register a household</h3>
+  <div class="swim avoid-break">
+    <div class="swim-row">
+      <div class="swim-lane fe">Frontend</div>
+      <div class="swim-steps">
+        <span class="swim-chip">HouseholdRegisterPage</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">householdService.createHousehold</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">POST /households + cookie + XSRF</span>
+      </div>
+    </div>
+    <div class="swim-row">
+      <div class="swim-lane mw">Middleware</div>
+      <div class="swim-steps">
+        <span class="swim-chip">EnforceSessionTimeout</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">StoreHouseholdRequest</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip hl">HouseholdPolicy::create → household.create</span>
+      </div>
+    </div>
+    <div class="swim-row">
+      <div class="swim-lane be">Service</div>
+      <div class="swim-steps">
+        <span class="swim-chip hl">IdenticalWriteLock</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip hl">FK checks OFF</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">HH head=0 → Resident → update head</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip hl">FK ON (finally)</span>
+      </div>
+    </div>
+    <div class="swim-row">
+      <div class="swim-lane db">Result</div>
+      <div class="swim-steps">
+        <span class="swim-chip">Audit Create ×2</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">JSON 201</span>
+        <span class="swim-then">→</span>
+        <span class="swim-chip">Section wizard → questions → members</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 4 DATABASE ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">04</span>
+    <h2>Database</h2>
+    <span class="section-tag">Schema</span>
+  </div>
+
+  <div class="callout warn avoid-break">
+    <strong class="label" style="color:var(--danger)">Schema source of truth</strong>
+    Live DB has <strong>no <code>migrations</code> table</strong>. Core tables come from SQL dump. Newest dump: <code>database/brgy_defense-U.sql</code> (11 Nov 2026, DB name <code>brgy_rbim</code>). Migration PHP files are notes / unapplied alters. Do <em>not</em> run <code>migrate</code> against this DB as if it were fresh Laravel.
+  </div>
+
+  <div class="grid-4 avoid-break">
+    <div class="card"><h4 style="margin:0">324</h4><p style="font-size:.72rem;margin:0">household</p></div>
+    <div class="card"><h4 style="margin:0">1,292</h4><p style="font-size:.72rem;margin:0">resident</p></div>
+    <div class="card"><h4 style="margin:0">0</h4><p style="font-size:.72rem;margin:0">all 9 profile tables</p></div>
+    <div class="card"><h4 style="margin:0">24,108</h4><p style="font-size:.72rem;margin:0">barangay (PSGC)</p></div>
+  </div>
+
+  <h3>Core ERD (concept map)</h3>
+  <div class="diagram">
+    <div class="diagram-title">Household ↔ Resident circle + satellite records</div>
+    <div class="erd">
+      <div class="erd-box">
+        <div class="head hh">household</div>
+        <div class="body">
+          PK household_id<br />
+          head_resident_id <strong>NOT NULL</strong><br />
+          street_id, clan_id, status<br />
+          → questions (0–1)<br />
+          → pet_census (0–n)
+        </div>
+      </div>
+      <div class="erd-box">
+        <div class="head res">resident</div>
+        <div class="body">
+          PK resident_id<br />
+          household_id <strong>NOT NULL</strong><br />
+          demographics (nullable: nationality, religion, ethnicity)<br />
+          → 9 section tables
+        </div>
+      </div>
+      <div class="erd-box">
+        <div class="head cert">certificate</div>
+        <div class="body">
+          → type_of_certificate<br />
+          → death / low_income / solo_parent sides<br />
+          gender &amp; marital cols FK → <strong>resident_id</strong> (not lookups!)
+        </div>
+      </div>
+    </div>
+    <div class="erd-rel">⟷ Circular FK: both ends NOT NULL → service toggles FOREIGN_KEY_CHECKS inside one transaction</div>
+    <div class="erd" style="margin-top:8px">
+      <div class="erd-box">
+        <div class="head auth">RBAC</div>
+        <div class="body">user → user_role(enable) → role → role_permission → permission<br />81 permission strings · 175 grants</div>
+      </div>
+      <div class="erd-box">
+        <div class="head" style="background:#7a4a3a">Logs</div>
+        <div class="body">audit_log (field-level)<br />user_log (sign-in sessions)<br />+ archive tables</div>
+      </div>
+      <div class="erd-box">
+        <div class="head" style="background:var(--gold)">Sections (1:1)</div>
+        <div class="body">education · economic · infant_health · health → women_health · sociocivic · migration · CTC · skills</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Quirks you must explain</h3>
+  <div class="grid-2">
+    <div class="card coral avoid-break">
+      <h4>Circular FK insert</h4>
+      <p style="font-size:.75rem">FK OFF → insert HH with head=0 → insert resident → update real head id → FK ON in <code>finally</code>. The 0 is temporary, never permanent.</p>
+    </div>
+    <div class="card coral avoid-break">
+      <h4>NULL vs Not Applicable</h4>
+      <p style="font-size:.75rem">Nationality / religion / ethnicity → <strong>NULL</strong> when skipped. Most other NOT NULL lookups → sentinel id 0 “Not Applicable” (when seeded).</p>
+    </div>
+    <div class="card coral avoid-break">
+      <h4>women_health.health_id</h4>
+      <p style="font-size:.75rem">No <code>resident_id</code> on women_health. Service loads health first; fails validation if missing. Relation is <code>hasOneThrough</code>.</p>
+    </div>
+    <div class="card danger avoid-break">
+      <h4>Open defects in live DB</h4>
+      <p style="font-size:.75rem"><code>pwd_id_number</code> still INT · <code>login_status</code> has no id 5 · <code>setting_value</code> varchar(45) truncates · unique indexes for one-row-per-section <strong>not</strong> applied.</p>
+    </div>
+  </div>
+
+  <div class="callout remember avoid-break">
+    <strong class="label" style="color:#7a5a00">Spellings — say them correctly</strong>
+    <code>current_enrollement_status_id</code> · <code>perform_garbage_seggragation</code> · namespace <code>HouseholdManagament</code> · permission <code>womanhealth</code> · pet status <code>Diseased</code>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 5 AUTH ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">05</span>
+    <h2>Authentication, sessions, security</h2>
+    <span class="section-tag">Flow</span>
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">Sanctum stateful login — step by step</div>
+    <div class="flow">
+      <div class="flow-step"><span class="n">1</span>GET csrf-cookie</div>
+      <div class="flow-step"><span class="n">2</span>POST login + XSRF</div>
+      <div class="flow-step"><span class="n">3</span>Auth::login + regenerate</div>
+      <div class="flow-step"><span class="n">4</span>Session cookie later</div>
+      <div class="flow-step"><span class="n">5</span>POST logout</div>
+    </div>
+    <p style="font-size:.72rem;margin-top:8px;color:var(--muted);text-align:center">No <code>createToken</code>. Guard is <code>web</code>. Sanctum expiration null (token setting — unused).</p>
+  </div>
+
+  <h3>Login gating order</h3>
+  <div class="layers avoid-break" style="max-width:100%">
+    <div class="layer l1" style="font-size:.75rem">Missing username → Invalid Username</div>
+    <div class="layer l2" style="font-size:.75rem">Super Admin already Locked → unlock immediately (never stays Locked)</div>
+    <div class="layer l3" style="font-size:.75rem">Lock window elapsed → attemptAutoUnlock</div>
+    <div class="layer l4" style="font-size:.75rem">can_login false → refuse (Locked / Disabled / Suspended / Inactive)</div>
+    <div class="layer l5" style="font-size:.75rem">If personnel_id set → personnel must be Active</div>
+    <div class="layer l6" style="font-size:.75rem">Wrong password → fail count (max 5 / 10 min lock). Lock tries status id <strong>5</strong> ⚠</div>
+  </div>
+
+  <h3>Every authenticated request re-checks</h3>
+  <div class="grid-3 avoid-break">
+    <div class="card accent">
+      <h4>1. Account access</h4>
+      <p style="font-size:.75rem">Reload user. Gone / can_login false / bad personnel → logout + 401 (no reason code).</p>
+    </div>
+    <div class="card blue">
+      <h4>2. Concurrent session</h4>
+      <p style="font-size:.75rem">Cache key <code>user_active_session:{id}</code>. Mismatch → 401 <code>reason=concurrent_login</code>.</p>
+    </div>
+    <div class="card gold">
+      <h4>3. Idle timeout</h4>
+      <p style="font-size:.75rem">Server setting <strong>30 min</strong>. Session key <code>last_activity</code>. Vue hardcodes <strong>5 min</strong> client logout first.</p>
+    </div>
+  </div>
+
+  <div class="callout warn avoid-break">
+    <strong class="label" style="color:var(--danger)">Two timeouts — both real</strong>
+    Settings say 30 minutes. <code>App.vue</code> fires at 5 minutes. Server is authoritative for the API; the client fires first in the current UI. Say both if asked.
+  </div>
+
+  <div class="grid-2">
+    <div class="card green avoid-break">
+      <h4>Security controls in use</h4>
+      <ul class="ul-tight">
+        <li>Eloquent + bound <code>LIKE ?</code> (no concat of input into SQL)</li>
+        <li>Vue escapes text; Blade PDFs escaped</li>
+        <li><code>$fillable</code> + <code>validated()</code> only</li>
+        <li>Password audit = <code>[REDACTED]</code></li>
+        <li>CSRF: cookie → header; 419 retries once</li>
+      </ul>
+    </div>
+    <div class="card danger avoid-break">
+      <h4>Honest sensitive spots</h4>
+      <ul class="ul-tight">
+        <li><code>default_password</code> plaintext in <code>system_setting</code></li>
+        <li>SQL backup keeps <code>password_hash</code> (needed for restore)</li>
+        <li>No HTML purifier package — don’t claim one</li>
+        <li>File session/cache = one machine only</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 6 RBAC ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">06</span>
+    <h2>Custom RBAC</h2>
+    <span class="section-tag">Concept map</span>
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">How a permission is resolved</div>
+    <div class="cmap">
+      <div class="cmap-node purple">User<br /><span class="cmap-sub">ellen</span></div>
+      <div class="cmap-arrow">→</div>
+      <div class="cmap-node">enabled user_role<br /><span class="cmap-sub">enable = 1 only</span></div>
+      <div class="cmap-arrow">→</div>
+      <div class="cmap-node gold">UNION of role_permission<br /><span class="cmap-sub">exact string match</span></div>
+    </div>
+    <p style="text-align:center;font-size:.72rem;color:var(--muted);margin-top:8px">
+      Then Policy may add: Admin bypass on <em>view/update</em> · create usually needs the string · Super Admin ≠ Admin bypass
+    </p>
+  </div>
+
+  <div class="grid-2">
+    <div class="card accent avoid-break">
+      <h4>Naming</h4>
+      <p style="font-size:.78rem"><code>{module}.{action}</code> — one dot. Live actions include view, create, update, delete, updatestatus, resetpassword, changepassword, edit, export, restore, archive.</p>
+    </div>
+    <div class="card danger avoid-break">
+      <h4>Spellings that must match</h4>
+      <p style="font-size:.78rem"><code>womanhealth.*</code> is correct (not womenhealth). <code>education.*</code> is correct (not edcuation). <code>householdquestion.view/create</code> exist in DB but policy mostly uses household.*</p>
+    </div>
+  </div>
+
+  <h3>Permission matrix — by capability group</h3>
+  <p style="font-size:.75rem;margin-bottom:6px">Full 81×4 matrix is in the markdown source. Below is the defense-relevant grouping. Blank = no grant.</p>
+  <table class="tiny avoid-break">
+    <thead>
+      <tr><th>Capability group</th><th>Encoder</th><th>Admin</th><th>Super Admin</th><th>Guest</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Registry view/create (HH, resident, sections, pets, lookups)</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">—</td><td class="yes">Yes*</td></tr>
+      <tr><td>Registry update</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">—</td><td class="no">—</td></tr>
+      <tr><td>Certificates</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">—</td><td class="no">—</td></tr>
+      <tr><td>Reports</td><td class="no">—</td><td class="yes">Yes</td><td class="no">—</td><td class="no">—</td></tr>
+      <tr><td>Settings / audit / retention / backup.export</td><td class="no">—</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">—</td></tr>
+      <tr><td>Users / roles / personnel / backup.restore</td><td class="no">—</td><td class="no">—</td><td class="yes">Yes</td><td class="no">—</td></tr>
+      <tr><td>user.changepassword</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:.7rem;color:var(--muted)">*Guest: view + create on most registry modules; no update/delete/certs/reports.</p>
+
+  <div class="callout say avoid-break">
+    <strong class="label" style="color:var(--blue)">Can ellen open reports?</strong>
+    No. Encoder ∪ Super Admin still lacks <code>report.view</code>. laila (Admin ∪ Super Admin) can.
+  </div>
+
+  <h3>UI permission model</h3>
+  <div class="flow avoid-break">
+    <div class="flow-step"><span class="n">1</span>/auth/me → perms</div>
+    <div class="flow-step"><span class="n">2</span>router canAccessRoute</div>
+    <div class="flow-step"><span class="n">3</span>sidebar omit tabs</div>
+    <div class="flow-step"><span class="n">4</span>v-if on buttons</div>
+  </div>
+  <p style="font-size:.75rem">No <code>v-permission</code> directive. Failed route access → dashboard (not <code>/forbidden</code>). <code>utils/permissions.js</code> is labels only.</p>
+</section>
+
+<!-- ═══════════════════════════════════════ 7 MODULES ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">07</span>
+    <h2>Module-by-module</h2>
+    <span class="section-tag">Map</span>
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">Module map of the system</div>
+    <div class="grid-3">
+      <div class="cmap-node soft">Identity<br /><span class="cmap-sub">users · roles · personnel · settings</span></div>
+      <div class="cmap-node">Registry<br /><span class="cmap-sub">households · residents · pets · questions</span></div>
+      <div class="cmap-node soft">Profiling ×9<br /><span class="cmap-sub">age/sex gated sections</span></div>
+      <div class="cmap-node gold">Outputs<br /><span class="cmap-sub">certificates · reports · dashboards</span></div>
+      <div class="cmap-node blue">Lookups<br /><span class="cmap-sub">streets · PSGC · demographics</span></div>
+      <div class="cmap-node purple">Ops<br /><span class="cmap-sub">audit · user log · retention · backup</span></div>
+    </div>
+  </div>
+
+  <h3>Age &amp; sex gates (profiling)</h3>
+  <div class="age-track avoid-break">
+    <div class="age-line"></div>
+    <div class="age-marks">
+      <span>0 mo</span><span>3y</span><span>10y</span><span>15y</span><span>18y</span><span>54y</span><span>60y+</span>
+    </div>
+  </div>
+  <table class="tiny avoid-break">
+    <thead><tr><th>Section</th><th>Applies when</th><th>Service hard-rejects?</th></tr></thead>
+    <tbody>
+      <tr><td>Infant health</td><td>0–11 months</td><td class="yes">Yes</td></tr>
+      <tr><td>Education</td><td>age ≥ 3 (fields gated further)</td><td>No — forces N/A</td></tr>
+      <tr><td>Women’s health</td><td>female + 10–54 + health row exists</td><td class="yes">Yes</td></tr>
+      <tr><td>Sociocivic</td><td>≥10 (solo 10 / voter 15 / senior 60)</td><td class="yes">Yes (section)</td></tr>
+      <tr><td>Economic / Skills</td><td>≥15</td><td>Econ no / Skills yes</td></tr>
+      <tr><td>CTC</td><td>≥18</td><td class="yes">Yes</td></tr>
+      <tr><td>Health / Migration</td><td>always</td><td>No</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout remember avoid-break">
+    <strong class="label" style="color:#7a5a00">Completeness ≠ certificate gate</strong>
+    <code>profilingCompleteness()</code> = “N of M applicable sections completed” (row exists). Certificates deliberately ignore it — hall issues clearances before every section is filled.
+  </div>
+
+  <h3>Key modules — one-liners</h3>
+  <div class="grid-2">
+    <div class="card avoid-break"><h4>Household</h4><p style="font-size:.74rem">Head age ≥15. Circular FK transaction. Head leave Active → replacement ≥15 or household Inactive. No Admin bypass on create.</p></div>
+    <div class="card avoid-break"><h4>Household questions + Pets</h4><p style="font-size:.74rem">Questions <strong>not removed</strong>. Pets are additional. Both tables exist; both empty live. Verification route = redirect only.</p></div>
+    <div class="card avoid-break"><h4>Reports</h4><p style="font-size:.74rem">One controller + <code>config/report_categories.php</code>. Preview = <code>filter</code>; export = <code>create</code>. Admin only. Audit Export record_id 0.</p></div>
+    <div class="card avoid-break"><h4>Certificates</h4><p style="font-size:.74rem">Active + not Transient. Deceased → death only. Incomplete OK. Issuer needs personnel. Types 1–4,6–9 (no 5).</p></div>
+  </div>
+
+  <h3>Certificate eligibility (decision tree)</h3>
+  <div class="diagram avoid-break">
+    <div class="diagram-title">CertificateService::eligibility</div>
+    <div class="layers">
+      <div class="layer l8" style="font-size:.78rem">Deceased? → only Death certificate · Death cert requires Deceased</div>
+      <div class="layer l5" style="font-size:.78rem">Status not Active? → blocked (“Resident status is {label}”)</div>
+      <div class="layer l3" style="font-size:.78rem">Latest migration = Transient? → blocked</div>
+      <div class="layer l1" style="font-size:.78rem">No migration row? → still eligible + warning</div>
+      <div class="layer" style="background:var(--gold);font-size:.78rem;color:#1a2332">Incomplete profiling? → allowed (not checked)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 8 AUDIT ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">08</span>
+    <h2>Audit logging</h2>
+    <span class="section-tag">Two logs</span>
+  </div>
+
+  <div class="grid-2 avoid-break">
+    <div class="card accent">
+      <span class="pill teal">audit_log</span>
+      <h4>What a person did to a record</h4>
+      <p style="font-size:.75rem">user_id · action · record_id · old/new (varchar 45) · target · entity · description</p>
+      <p style="font-size:.75rem">Actions: Create, Update, View, Print, Export, Backup, Restore</p>
+    </div>
+    <div class="card purple">
+      <span class="pill purple">user_log</span>
+      <h4>Sign-in session attempts</h4>
+      <p style="font-size:.75rem">login_time · logout_time · ip · device · login_status</p>
+      <p style="font-size:.75rem">Different screen, different retention setting.</p>
+    </div>
+  </div>
+
+  <div class="callout tip avoid-break">
+    <strong class="label" style="color:var(--accent-dark)">What gets a row / what doesn’t</strong>
+    Creates + field-level updates + cert Create/Print + report/census/backup exports. Passwords → <code>[REDACTED]</code>. Concurrent login also writes audit. <strong>Viewing a resident does not</strong> write audit by itself — don’t claim every GET is audited. Record id <strong>0</strong> shows as <strong>N/A</strong> on screen.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 9 FRONTEND ═══════════════════════════════════════ -->
+<section class="section">
+  <div class="section-head">
+    <span class="section-num">09</span>
+    <h2>Frontend</h2>
+    <span class="section-tag">SPA</span>
+  </div>
+
+  <div class="diagram avoid-break">
+    <div class="diagram-title">Structure</div>
+    <div class="flow">
+      <div class="flow-step"><span class="n">Blade</span>app.blade.php</div>
+      <div class="flow-step"><span class="n">JS</span>app.js + router</div>
+      <div class="flow-step"><span class="n">Layout</span>App / Guest</div>
+      <div class="flow-step"><span class="n">Pages</span>by module</div>
+      <div class="flow-step"><span class="n">HTTP</span>services/</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card avoid-break">
+      <h4>Router beforeEach</h4>
+      <ol class="ul-tight" style="padding-left:18px">
+        <li>init auth (/auth/me)</li>
+        <li>requiresAuth → login</li>
+        <li>must_change_password → lock to change-password</li>
+        <li>canAccessRoute fail → dashboard</li>
+      </ol>
+    </div>
+    <div class="card avoid-break">
+      <h4>http.js behaviors</h4>
+      <ul class="ul-tight">
+        <li>CSRF ensure on non-GET; 419 retry once</li>
+        <li>401 → <code>rbim:unauthorized</code> + reason</li>
+        <li>403 → generic (no special handler)</li>
+        <li>Toast on write success (not login/logout)</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout remember avoid-break">
+    <strong class="label" style="color:#7a5a00">Encoding flow order</strong>
+    Save household+head → ResidentSectionWizard (head) → HouseholdQuestionsForm → HouseholdContinueMembersFlow (1–10 more members via same sequential composable).
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 10 CONVENTIONS ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">10</span>
+    <h2>Cross-cutting conventions</h2>
+    <span class="section-tag">House rules</span>
+  </div>
+
+  <table class="avoid-break">
+    <thead><tr><th>What kept breaking</th><th>What we do now</th></tr></thead>
+    <tbody>
+      <tr><td>Duplicate person / label casing</td><td>Case-insensitive lookup + <code>confirm_duplicate</code></td></tr>
+      <tr><td>SQLSTATE 1364 NOT NULL</td><td>Fill column / sentinel / nullable demographics</td></tr>
+      <tr><td>Household ↔ head insert order</td><td>One txn + FK checks off</td></tr>
+      <tr><td>Route param model vs string in rules()</td><td><code>instanceof</code> normalize</td></tr>
+      <tr><td>Sanctum on 127.0.0.1:8000</td><td>Append current request host</td></tr>
+      <tr><td>Two browsers same account</td><td><code>user_active_session</code> + concurrent_login</td></tr>
+      <tr><td>Permission rename mismatches</td><td>Same literal in policy, Vue, DB (<code>womanhealth</code>)</td></tr>
+      <tr><td>Username case duplicates</td><td>Lowercase on write + lookup</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:.75rem">Title-case lookup labels in services — <strong>not</strong> every personal name. Don’t claim all names are title-cased.</p>
+</section>
+
+<!-- ═══════════════════════════════════════ 11 FLOWS ═══════════════════════════════════════ -->
+<section class="section">
+  <div class="section-head">
+    <span class="section-num">11</span>
+    <h2>Data-flow walkthroughs</h2>
+    <span class="section-tag">Say aloud</span>
+  </div>
+
+  <div class="grid-2">
+    <div class="card blue avoid-break">
+      <span class="pill blue">a</span>
+      <h4>Login</h4>
+      <p style="font-size:.74rem">CSRF → POST login → gating chain → session regenerate → success user_log → replaceActiveSession → JSON with roles+perms → must_change_password gate.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">b</span>
+      <h4>Household + head</h4>
+      <p style="font-size:.74rem">Validate age≥15 → authorize create → lock → FK off → HH(0) → resident → update head → FK on → audits → wizard continues.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">c</span>
+      <h4>Section sub-record</h4>
+      <p style="font-size:.74rem">applicableSections + permission → authorize → Form Request → service age rules → resident lock → insert → audit. Women’s health: load health_id first.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">d</span>
+      <h4>Report export</h4>
+      <p style="font-size:.74rem">categories → options → preview(filter) → export(create) → assemble all rows → Excel default → audit Export record_id 0.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">e</span>
+      <h4>Certificate PDF</h4>
+      <p style="font-size:.74rem">types → search+eligibility → preview (no signature) → issue (txn: row + side + Dompdf + Create/Print audits) → X-Certificate-Id.</p>
+    </div>
+    <div class="card blue avoid-break">
+      <span class="pill blue">f</span>
+      <h4>Disable mid-session</h4>
+      <p style="font-size:.74rem">Status patch → next API call EnforceSessionTimeout → can_login false → logout 401 → no websocket. “Real-time” = every request re-reads.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 12 CHALLENGES ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">12</span>
+    <h2>Challenges &amp; how we solved them</h2>
+    <span class="section-tag">Problem → fix</span>
+  </div>
+
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>Circular FK</strong><br />HH.head and resident.household both NOT NULL — MySQL won’t insert either first.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br />FK checks off inside transaction; temporary head 0; always restore in <code>finally</code>.</div>
+  </div>
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>SQL 1364</strong><br />NOT NULL lookup cols with no default when “doesn’t apply”.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br />Fill / sentinel N/A / make nationality·religion·ethnicity nullable.</div>
+  </div>
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>Sanctum host</strong><br />Login on 127.0.0.1:8000 lost session.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br /><code>config/sanctum.php</code> appends current request host after env list.</div>
+  </div>
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>Two sessions</strong><br />Same account on two browsers stayed signed in.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br />Cache <code>user_active_session:{id}</code>; reject with concurrent_login.</div>
+  </div>
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>Permission typos</strong><br />Button string ≠ policy string; Super Admin assumed omnipotent.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br />Exact union from matrix. <code>womanhealth</code> intentional. <code>isAdmin()</code> ≠ Super Admin.</div>
+  </div>
+  <div class="challenge avoid-break">
+    <div class="prob"><strong>Route binding in rules()</strong><br />Sometimes model, sometimes raw id string.</div>
+    <div class="mid">→</div>
+    <div class="sol"><strong>Solution</strong><br /><code>instanceof</code> helpers (UpdateHouseholdRequest, etc.).</div>
+  </div>
+
+  <div class="callout warn avoid-break">
+    <strong class="label" style="color:var(--danger)">Not fully solved — say plainly</strong>
+    login_status id 5 missing · varchar(45) truncation · unapplied unique indexes · pwd INT column · client 5m vs server 30m timeout.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 13 LIMITATIONS ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">13</span>
+    <h2>Known limitations</h2>
+    <span class="section-tag">Honest</span>
+  </div>
+  <p class="lead">Answer shape: <strong>what is true</strong> → <strong>why ok for defense</strong> → <strong>what you’d do next</strong>.</p>
+
+  <div class="grid-2">
+    <div class="card danger avoid-break"><h4>Tests exist, not complete</h4><p style="font-size:.74rem">Unit/Feature cover auth, household, personnel, dashboard, backup… Certificates, reports, nine sections thinner. Don’t claim suite was run for this doc.</p></div>
+    <div class="card danger avoid-break"><h4>File cache / session</h4><p style="font-size:.74rem">Correct for one machine. Two servers wouldn’t share <code>user_active_session</code>. Next: shared store.</p></div>
+    <div class="card danger avoid-break"><h4>pwd / NCSC still INT</h4><p style="font-size:.74rem">Validators want digit strings. <code>rbim:prepare-database</code> unapplied. Don’t run blind on defense DB.</p></div>
+    <div class="card danger avoid-break"><h4>login_status 5 missing</h4><p style="font-size:.74rem">Lock path writes 5 → FK fail. Ordinary fails use id 2 (ok). Don’t demo 5th bad password as guaranteed log.</p></div>
+    <div class="card danger avoid-break"><h4>One-row-per-section = lock only</h4><p style="font-size:.74rem">Unique indexes not on live tables. Named lock serializes service path; DB itself won’t forbid a second row.</p></div>
+    <div class="card danger avoid-break"><h4>Guest can create</h4><p style="font-size:.74rem">Not read-only. Matrix grants create. Changing that = edit role_permission (no UI for that).</p></div>
+    <div class="card danger avoid-break"><h4>Empty profiling data</h4><p style="font-size:.74rem">Modules built; tables empty. Emptiness is import scope, not missing code.</p></div>
+    <div class="card danger avoid-break"><h4>Default password plaintext</h4><p style="font-size:.74rem">In settings; hashed on user create; must_change_password forced. Still sensitive.</p></div>
+    <div class="card danger avoid-break"><h4>Backup restore is real &amp; dangerous</h4><p style="font-size:.74rem">Built. Super Admin only. Don’t demo on the only copy.</p></div>
+    <div class="card danger avoid-break"><h4>Debug on</h4><p style="font-size:.74rem">APP_DEBUG=true, local. Production would turn off. Not changing as part of docs.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 14 DEPLOYMENT ═══════════════════════════════════════ -->
+<section class="section">
+  <div class="section-head">
+    <span class="section-num">14</span>
+    <h2>Deployment status</h2>
+    <span class="section-tag">Today</span>
+  </div>
+  <div class="grid-2 avoid-break">
+    <div class="card">
+      <h4>True today</h4>
+      <ul class="ul-tight">
+        <li>local · debug on · localhost:8000 · Asia/Manila</li>
+        <li>MySQL brgy_rbim @ 127.0.0.1:3306</li>
+        <li>file session/cache · database queue · mail log</li>
+        <li>Branch <code>I4_CGM/SAM_Module</code></li>
+        <li>No Forge/Docker/cloud host in app code (UNVERIFIED)</li>
+      </ul>
+    </div>
+    <div class="card green">
+      <h4>If barangay hosted (description only)</h4>
+      <ul class="ul-tight">
+        <li>production · debug off · HTTPS APP_URL</li>
+        <li>SANCTUM_STATEFUL_DOMAINS includes host</li>
+        <li>Shared cache/session if multi-process</li>
+        <li>Backup storage/app/private with DB</li>
+        <li>Dump + reviewed alters by hand — not blind migrate</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════ 15 Q&A ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">15</span>
+    <h2>Defense Q&amp;A prep</h2>
+    <span class="section-tag">Flashcards</span>
+  </div>
+  <p style="font-size:.78rem;margin-bottom:10px">One or two sentences, then point at file/table if they want proof.</p>
+
+  <div class="qa"><div class="q" data-n="1">What problem does this solve?</div><div class="a">One registry for inhabitants, migrants, households, certificates, and reports instead of separate lists that drift apart.</div></div>
+  <div class="qa"><div class="q" data-n="2">Who is the client?</div><div class="a">Barangay Happy Hallow, Baguio City. Live settings + PSGC 1430300006.</div></div>
+  <div class="qa"><div class="q" data-n="3">Why Laravel / Vue / MySQL / Sanctum?</div><div class="a">Server rules + policies + txns; long SPA encoding session; relational FKs are the business rules; first-party cookie sessions (no tokens).</div></div>
+  <div class="qa"><div class="q" data-n="8">Walk the request.</div><div class="a">Vue service → /api/v1 → middleware → controller → Form Request → policy → service → repo interface → repo → model → JSON.</div></div>
+  <div class="qa"><div class="q" data-n="10">Why policies not middleware for permissions?</div><div class="a">Middleware fits login/admin/idle. “Admin bypasses update but not create” needs a policy. permission: alias is registered and unused.</div></div>
+  <div class="qa"><div class="q" data-n="11">Why custom RBAC?</div><div class="a">enable + assigned_by + union of roles + asymmetric create/update bypasses. Spatie not installed.</div></div>
+  <div class="qa"><div class="q" data-n="13">Why Super Admin missing household.view?</div><div class="a">Account admin ≠ encoding. ellen encodes via Encoder role. Pure Super Admin cannot.</div></div>
+  <div class="qa"><div class="q" data-n="14">Why no migrations on this DB?</div><div class="a">Schema from SQL dump. No migrations table. PHP files document unapplied alters. migrate would fight the dump.</div></div>
+  <div class="qa"><div class="q" data-n="15">Which dump is current?</div><div class="a">database/brgy_defense-U.sql (11 Nov 2026, brgy_rbim). No v5_brgy_rbim-U.sql in repo.</div></div>
+  <div class="qa"><div class="q" data-n="20">Five bad passwords?</div><div class="a">Lock after 5 / 10 min (unless Super Admin). Log write uses status 5 which is missing — say the defect if pushed.</div></div>
+  <div class="qa"><div class="q" data-n="21">Two people, one account?</div><div class="a">Second login replaces active session key; first browser next request gets 401 concurrent_login.</div></div>
+  <div class="qa"><div class="q" data-n="23">Household + head consistency?</div><div class="a">One transaction; FK off only around inserts+head update; head id 0 does not remain.</div></div>
+  <div class="qa"><div class="q" data-n="25">Why women’s health not child of resident?</div><div class="a">FK is health_id. Service refuses until health exists. Keeps FP attached to health record.</div></div>
+  <div class="qa"><div class="q" data-n="26">Who may get a certificate?</div><div class="a">Active non-Transient. Deceased only for death cert. Missing migration = warning. Incomplete profiling allowed.</div></div>
+  <div class="qa"><div class="q" data-n="28">How are reports one program?</div><div class="a">config/report_categories.php drives one assemble path. New category = config entry, not new controller.</div></div>
+  <div class="qa"><div class="q" data-n="37">Data Privacy Act?</div><div class="a">Staff-only, permission-checked. Passwords redacted in audit. Excel/PDF omit hashes; SQL keeps them. No consent screen / resident retention / encryption beyond MySQL+disk. Next: privacy notice, limit exports, treat SQL backup as confidential.</div></div>
+
+  <h3 style="margin-top:16px">Ten trap questions</h3>
+  <div class="qa"><div class="q" data-n="T1">“You have no automated tests.”</div><div class="a">We do under tests/Unit and Feature — concentrated on auth/household/personnel/settings/dashboard/backup. Not full regression. Won’t claim this doc run.</div></div>
+  <div class="qa"><div class="q" data-n="T2">“Super Admin can do everything.”</div><div class="a">The role cannot. Matrix has no registry/report/cert grants. ellen encodes because she is also Encoder. isAdmin() false for Super Admin.</div></div>
+  <div class="qa"><div class="q" data-n="T3">“Permission is edcuation.update.”</div><div class="a">No — education.update. Real intentional typo is womanhealth.</div></div>
+  <div class="qa"><div class="q" data-n="T4">“You dropped household questions for pets.”</div><div class="a">Both in schema, routes, Vue. Pets additional. Zero rows = data, not deletion.</div></div>
+  <div class="qa"><div class="q" data-n="T5">“Certificates require complete profile.”</div><div class="a">They don’t. Eligibility = status + transient. Completeness is a separate Resident helper.</div></div>
+  <div class="qa"><div class="q" data-n="T6">“Migrations define the schema.”</div><div class="a">They don’t create household/resident. Live DB has no migrations table. Dump is the schema.</div></div>
+  <div class="qa"><div class="q" data-n="T7">“Gender Other is hardcoded.”</div><div class="a">Filter copies sex table. Live third value is LGBTQIA+. “Other” is a comment in ReportSchema.</div></div>
+  <div class="qa"><div class="q" data-n="T8">“Timeout is 30 so UI waits 30.”</div><div class="a">Setting 30; App.vue logs out at 5. Both real. Server returns idle_timeout.</div></div>
+  <div class="qa"><div class="q" data-n="T9">“Backup/restore not built.”</div><div class="a">Built. Export SQL/Excel/PDF; restore replaces tables. Super Admin for restore. Most dangerous button — won’t demo on only DB.</div></div>
+  <div class="qa"><div class="q" data-n="T10">“Women’s health saves against resident_id.”</div><div class="a">FK is health_id. No resident_id on women_health. Service looks up health first.</div></div>
+</section>
+
+<!-- ═══════════════════════════════════════ 16 CHEAT SHEET ═══════════════════════════════════════ -->
+<section class="section page-break">
+  <div class="section-head">
+    <span class="section-num">16</span>
+    <h2>Quick reference cheat sheet</h2>
+    <span class="section-tag">Memorize</span>
+  </div>
+
+  <div class="cheat-grid avoid-break">
+    <div class="cheat-item"><span class="k">Stack</span>PHP 8.4.15 · Laravel 13.42 · Vue 3.5.44 · Router 5.2 · Vite 8.3 · Tailwind 4.3 · Axios 1.20 · MySQL 8.0.46 · Sanctum 4.4 · Dompdf 3.1 · Excel 4.0 · No Pinia · No Spatie</div>
+    <div class="cheat-item"><span class="k">Chain</span>Vue → /api/v1 → auth:sanctum + session.timeout → Controller → Form Request → authorize → Service → Repo iface → Repo → Model → JSON</div>
+    <div class="cheat-item"><span class="k">Roles</span>Encoder · Admin · Super Admin · Guest. Effective = union of enabled user_role. ellen=E+SA · laila=A+SA · deborah=E</div>
+    <div class="cheat-item"><span class="k">Live counts</span>88 tables · 148 API route records · 119 URIs · 81 perms · 175 grants · 324 HH · 1292 residents · 3 users · 5 certs · 0 profiling rows</div>
+  </div>
+
+  <h3>Ten facts you must not get wrong</h3>
+  <ol class="must-not">
+    <li>Permission column is <code>permission</code>. Women’s health is <code>womanhealth</code> — not womenhealth, not edcuation.</li>
+    <li>Super Admin’s own grants are administration. Registry access comes from Encoder or Admin on the same user.</li>
+    <li>Household + head saved in one transaction with FK checks toggled; head id 0 is temporary.</li>
+    <li>Nationality, religion, ethnicity are nullable — not stored as 0.</li>
+    <li><code>women_health</code> points at <code>health_id</code>.</li>
+    <li>Certificates block non-Active and Transients; do <strong>not</strong> block incomplete profiles. Death is the deceased exception.</li>
+    <li>Reports = config + one controller. Export audit record_id 0.</li>
+    <li>Schema source = SQL dump. No migrations table. Newest dump = <code>brgy_defense-U.sql</code>.</li>
+    <li>Idle setting 30 min; Vue timer 5 min. Single session = <code>user_active_session:{userId}</code> + <code>concurrent_login</code>.</li>
+    <li><code>pwd_id_number</code> still INT; <code>login_status</code> has no id 5; <code>setting_value</code> varchar(45). Open defects, not features.</li>
+  </ol>
+
+  <div class="callout say avoid-break" style="margin-top:14px">
+    <strong class="label" style="color:var(--blue)">Hardest part (pick what you built)</strong>
+    Household↔head transaction (schema forbids insert order; wrong → orphan head 0). Certificates = largest service. Reports = most config-driven. Defend the part you can walk line by line.
+  </div>
+
+  <div class="footer-note">
+    Visual study edition of docs/SYSTEM_DEFENSE_GUIDE.md · Facts from live brgy_rbim · 16 Nov 2026<br />
+    For verbatim tables and full permission matrix, keep the markdown beside you during deep grilling.
+  </div>
+</section>
+
+</div>
+</body>
+</html>

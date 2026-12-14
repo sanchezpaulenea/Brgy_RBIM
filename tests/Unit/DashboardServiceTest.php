@@ -28,6 +28,7 @@ class DashboardServiceTest extends TestCase
         $this->repository->shouldReceive('householdsByQuestionBoolean')->andReturn([])->byDefault();
         $this->repository->shouldReceive('householdsByPresence')->andReturn([])->byDefault();
         $this->repository->shouldReceive('petsByLookup')->andReturn([])->byDefault();
+        $this->repository->shouldReceive('petsBySpecies')->andReturn([])->byDefault();
         $this->repository->shouldReceive('residentsByChildLookup')->andReturn([])->byDefault();
         $this->repository->shouldReceive('residentsByChildBoolean')->andReturn([])->byDefault();
         $this->repository->shouldReceive('residentsByColumnPresence')->andReturn([])->byDefault();

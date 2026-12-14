@@ -20,8 +20,6 @@ final class CertificateRules
     /** FTJS does not need an Economic record; when one exists it is still checked for a job or income. */
     public const ECONOMIC_REQUIRED = ['low_income', 'low_income_amount'];
 
-    public const NOT_VERIFIED_REASON = 'Only verified residents can request certificates. Verify the resident from their profile first.';
-
     public const MINOR_NEEDS_REPRESENTATIVE = ['residency', 'clearance'];
 
     public const ADULT_AGE = 18;
@@ -40,7 +38,6 @@ final class CertificateRules
      *     has_migration: bool,
      *     is_transient: bool,
      *     has_economic: bool,
-     *     is_verified?: bool,
      *     source_of_income?: ?string,
      *     work_status?: ?string,
      *     monthly_income?: mixed
@@ -81,11 +78,6 @@ final class CertificateRules
             $label = trim($facts['status']) !== '' ? trim($facts['status']) : 'unknown';
 
             return self::blocked("Resident status is {$label}.", $isMinor);
-        }
-
-        // Every certificate except a Death Certificate needs a verified resident.
-        if (! ($facts['is_verified'] ?? true)) {
-            return self::blocked(self::NOT_VERIFIED_REASON, $isMinor);
         }
 
         $missing = [];

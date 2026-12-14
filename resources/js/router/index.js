@@ -162,16 +162,6 @@ const routes = [
         },
     },
     {
-        path: '/flags',
-        name: 'flags',
-        component: () => import('@/pages/FlagsPage.vue'),
-        meta: {
-            requiresAuth: true,
-            requiresPermissions: ['resident.view'],
-            title: 'Flags',
-        },
-    },
-    {
         path: '/residents/verification',
         redirect: { name: 'residents' },
     },

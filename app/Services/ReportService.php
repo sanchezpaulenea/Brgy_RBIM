@@ -13,11 +13,17 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportService
 {
+    /**
+     * Largest PDF (rows x columns) dompdf can lay out within the raised limits.
+     */
+    private const PDF_MAX_CELLS = 6000;
+
     public function __construct(
         protected ReportRepositoryInterface $reportRepository,
         protected AuditLogRepositoryInterface $auditLogRepository,
@@ -84,6 +90,10 @@ class ReportService
         ?string $subtitle,
         User $performedBy,
     ): Response {
+        // Full-barangay reports (all residents) need more than PHP's default
+        // 128M, for Excel (PhpSpreadsheet) as much as for PDF (dompdf).
+        $this->raiseExportLimits();
+
         $report = $this->assemble($filterInput, $selectedColumns, paginate: false);
         $report['title'] = $title;
         $report['subtitle'] = $subtitle !== null && $subtitle !== '' ? $subtitle : null;
@@ -184,6 +194,15 @@ class ReportService
         array $headings,
         array $rows,
     ): Response {
+        // dompdf lays out every table cell in memory, so very large reports
+        // exhaust PHP before a PDF is produced. Stop early with a clear
+        // message instead of a server error; Excel and CSV have no such limit.
+        if (count($rows) * max(1, count($headings)) > self::PDF_MAX_CELLS) {
+            throw ValidationException::withMessages([
+                'format' => 'This report has too many records for a PDF ('.count($rows).' rows). Narrow the filters or download it as Excel or CSV instead.',
+            ]);
+        }
+
         $barangay = DB::table('system_setting')->where('setting_key', 'barangay_name')->value('setting_value');
 
         $pdf = Pdf::loadView('reports.export', [
@@ -200,6 +219,29 @@ class ReportService
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
         ]);
+    }
+
+    private function raiseExportLimits(): void
+    {
+        $limit = (string) ini_get('memory_limit');
+
+        if ($limit !== '-1' && $this->iniBytes($limit) < 1024 * 1024 * 1024) {
+            @ini_set('memory_limit', '1024M');
+        }
+
+        @set_time_limit(300);
+    }
+
+    private function iniBytes(string $value): int
+    {
+        $number = (int) $value;
+
+        return match (strtolower(substr(trim($value), -1))) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     /**

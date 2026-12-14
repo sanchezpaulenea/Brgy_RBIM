@@ -116,14 +116,14 @@
                                     id="house_number"
                                     :value="household.house_number"
                                     type="text"
-                                    inputmode="numeric"
-                                    maxlength="10"
+                                    inputmode="text"
+                                    maxlength="45"
                                     class="rbim-input"
                                     :class="{ 'rbim-input-error': householdErrors.house_number }"
                                     @input="assignHouseNumber(household, householdErrors, $event.target.value)"
                                 >
                                 <p v-if="householdErrors.house_number" class="rbim-error">{{ householdErrors.house_number }}</p>
-                                <p v-else class="rbim-hint">Numbers only.</p>
+                                <p v-else class="rbim-hint">Letters and numbers. Leave blank if not applicable.</p>
                             </div>
                             <div>
                                 <label for="number_of_house_story" class="rbim-label">

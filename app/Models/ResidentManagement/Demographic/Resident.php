@@ -52,20 +52,7 @@ class Resident extends Model
         'clan_id',
         'resident_status_id',
         'household_id',
-        'id_type',
-        'id_number',
-        'verifier_resident_id',
-        'verification_status',
-        'verified_at',
-        'verified_by_user_id',
-        'head_reason',
-        'head_supporting_document_id',
     ];
-
-    /** A newly registered resident waits for an encoder to confirm the verifier. */
-    public const FOR_VERIFICATION = 'For Verification';
-
-    public const VERIFIED = 'Verified';
 
     /**
      * @var array<string, string>
@@ -94,25 +81,6 @@ class Resident extends Model
     /**
      * @return BelongsTo<Household, $this>
      */
-    /**
-     * The household or clan member who vouched for this resident.
-     */
-    public function verifier(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'verifier_resident_id', 'resident_id');
-    }
-
-    /**
-     * Residents saved before verification existed have no status and count
-     * as verified.
-     */
-    public function isVerified(): bool
-    {
-        $status = $this->getAttribute('verification_status');
-
-        return $status === null || $status === self::VERIFIED;
-    }
-
     public function household(): BelongsTo
     {
         return $this->belongsTo(Household::class, 'household_id', 'household_id');
@@ -148,34 +116,6 @@ class Resident extends Model
     public function birthBarangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class, 'birth_barangay_id', 'barangay_id');
-    }
-
-    public static function verificationColumnsExist(): bool
-    {
-        static $exists = null;
-
-        if ($exists === null) {
-            $exists = Schema::hasColumn('resident', 'verification_status');
-        }
-
-        return $exists;
-    }
-
-    /** Reason and supporting document for a minor or non-relative head. */
-    public static function headDocumentColumnsExist(): bool
-    {
-        static $exists = null;
-
-        if ($exists === null) {
-            $exists = Schema::hasColumn('resident', 'head_supporting_document_id');
-        }
-
-        return $exists;
-    }
-
-    public function headSupportingDocument(): BelongsTo
-    {
-        return $this->belongsTo(\App\Models\HouseholdManagement\SupportingDocument::class, 'head_supporting_document_id', 'supporting_document_id');
     }
 
     public static function birthBarangayColumnExists(): bool

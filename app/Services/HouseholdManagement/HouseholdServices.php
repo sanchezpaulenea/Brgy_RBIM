@@ -88,7 +88,6 @@ class HouseholdServices
                         'clan_id' => $headData['clan_id'] ?? $data['clan_id'],
                         'resident_status_id' => $headData['resident_status_id'] ?? ResidentStatus::ACTIVE,
                         'household_id' => $household->household_id,
-                        ...$this->headVerificationAttributes($performedBy, $headData),
                     ]);
 
                     $household = $this->householdRepository->updateHeadResident(
@@ -210,33 +209,6 @@ class HouseholdServices
     }
 
     /**
-     * ID, optional clan verifier, and (for a head under 18) the reason and
-     * supporting document. The encoder may confirm the head as verified
-     * right away; the verifier is not required for a household head.
-     *
-     * @param  array<string, mixed>  $headData
-     * @return array<string, mixed>
-     */
-    private function headVerificationAttributes(User $performedBy, array $headData): array
-    {
-        $attributes = [
-            'id_type' => $headData['id_type'] ?? null,
-            'id_number' => $headData['id_number'] ?? null,
-            'verifier_resident_id' => isset($headData['verifier_resident_id']) ? (int) $headData['verifier_resident_id'] : null,
-            'head_reason' => $headData['head_reason'] ?? null,
-            'head_supporting_document_id' => isset($headData['head_supporting_document_id']) ? (int) $headData['head_supporting_document_id'] : null,
-        ];
-
-        if (! empty($headData['mark_verified']) && $performedBy->canVerifyResidents() && ! blank($attributes['id_type']) && ! blank($attributes['id_number'])) {
-            $attributes['verification_status'] = Resident::VERIFIED;
-            $attributes['verified_at'] = now();
-            $attributes['verified_by_user_id'] = $performedBy->user_id;
-        }
-
-        return array_filter($attributes, fn ($value): bool => $value !== null);
-    }
-
-    /**
      * A household cannot be set Inactive or Archived while any of its
      * residents is still Active.
      *
@@ -275,7 +247,6 @@ class HouseholdServices
         Resident $formerHead,
         int $newHeadResidentId,
         int $formerHeadRelationshipId,
-        ?int $supportingDocumentId = null,
     ): void {
         if ($formerHeadRelationshipId === RelationshipToHouseholdHead::HEAD) {
             throw ValidationException::withMessages([
@@ -329,26 +300,11 @@ class HouseholdServices
             ]);
         }
 
-        if (! $newHead->isVerified()) {
-            throw ValidationException::withMessages([
-                'new_head_resident_id' => ['The new household head must be a verified resident. Verify them first from their profile.'],
-            ]);
-        }
-
-        $isNonRelative = in_array((int) $newHead->relationship_to_hh_id, RelationshipToHouseholdHead::NON_RELATIVES, true);
-
-        if ($isNonRelative && $supportingDocumentId === null) {
-            throw ValidationException::withMessages([
-                'new_head_supporting_document_id' => ['Select the supporting document (for example, a last will and testament) for a non-relative new head.'],
-            ]);
-        }
-
         $previousHeadName = $this->fullName($formerHead);
 
-        $this->residentRepository->update($newHead, array_filter([
+        $this->residentRepository->update($newHead, [
             'relationship_to_hh_id' => RelationshipToHouseholdHead::HEAD,
-            'head_supporting_document_id' => $isNonRelative ? $supportingDocumentId : null,
-        ], fn ($value): bool => $value !== null));
+        ]);
 
         $updatedHousehold = $this->householdRepository->updateHeadResident($household, $newHeadResidentId);
         $freshNewHead = $this->residentRepository->findById($newHeadResidentId) ?? $newHead;
@@ -491,7 +447,6 @@ class HouseholdServices
             'date_of_birth' => $resident->date_of_birth?->format('Y-m-d'),
             'age' => $resident->age(),
             'age_in_months' => $resident->ageInMonths(),
-            'is_verified' => $resident->isVerified(),
             'birth_city_municipality' => $resident->birthPlace()['birth_city_municipality'],
             'birth_city_municipality_id' => $resident->birth_city_municipality_id,
             'birth_barangay' => $resident->birthPlace()['birth_barangay'],

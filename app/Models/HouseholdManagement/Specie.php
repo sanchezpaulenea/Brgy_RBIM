@@ -4,7 +4,7 @@ namespace App\Models\HouseholdManagement;
 
 use App\Models\Concerns\FindsOrCreatesLookupByLabel;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Specie extends Model
 {
@@ -28,10 +28,12 @@ class Specie extends Model
     }
 
     /**
-     * @return HasMany<PetCensus, $this>
+     * Pets reach their species through the breed.
+     *
+     * @return HasManyThrough<PetCensus, Breed, $this>
      */
-    public function pets(): HasMany
+    public function pets(): HasManyThrough
     {
-        return $this->hasMany(PetCensus::class, 'specie_id', 'specie_id');
+        return $this->hasManyThrough(PetCensus::class, Breed::class, 'specie_id', 'breed_id', 'specie_id', 'breed_id');
     }
 }

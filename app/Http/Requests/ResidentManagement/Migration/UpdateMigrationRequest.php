@@ -29,7 +29,7 @@ class UpdateMigrationRequest extends FormRequest
 
         if ($this->exists('duration_of_stay')) {
             $this->merge([
-                'duration_of_stay' => MigrationClassifier::normalizeTransferDate(
+                'duration_of_stay' => MigrationClassifier::normalizeStayDate(
                     $this->input('duration_of_stay'),
                 ),
             ]);

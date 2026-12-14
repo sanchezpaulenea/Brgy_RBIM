@@ -162,7 +162,30 @@ class MigrationClassifier
     }
 
     /**
-     * Intend-of-stay is month precision and must fall in a later month than the transfer.
+     * The intended end of stay keeps the full date, so the dashboard can list
+     * migrants who return to their previous residence today.
+     */
+    public static function normalizeStayDate(mixed $value): mixed
+    {
+        if ($value instanceof CarbonInterface) {
+            return $value->toDateString();
+        }
+
+        if (! is_string($value) || trim($value) === '') {
+            return $value;
+        }
+
+        try {
+            return preg_match('/^\d{4}-\d{2}$/', trim($value)) === 1
+                ? Carbon::createFromFormat('Y-m', trim($value))->startOfMonth()->toDateString()
+                : Carbon::parse(trim($value))->toDateString();
+        } catch (\Throwable) {
+            return $value;
+        }
+    }
+
+    /**
+     * Intend-of-stay must fall in a later month than the transfer and must fall in a later month than the transfer.
      */
     public static function intendStayIsAfterTransfer(mixed $intendStay, mixed $transferDate): bool
     {

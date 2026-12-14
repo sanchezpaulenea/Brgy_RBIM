@@ -12,10 +12,9 @@ use Illuminate\Support\Facades\DB;
  * Who may be registered as barangay personnel. Personnel are picked from
  * the registered residents:
  *
- * - General: 18 or older, verified, Filipino citizen, registered voter of
- *   this barangay, and living in the barangay for at least 1 year.
- * - SK officials: 15 to 21 years old, registered (SK) voter of this
- *   barangay, and living in the barangay for at least 1 year.
+ * 18 or older, Filipino citizen, registered voter of this barangay, and
+ * living in the barangay for at least 1 year. The same rule applies to
+ * every position in this deployment.
  */
 class PersonnelEligibility
 {
@@ -39,7 +38,6 @@ class PersonnelEligibility
      *     resident_id: int,
      *     name: string,
      *     age: ?int,
-     *     is_verified: bool,
      *     nationality: ?string,
      *     registered_barangay_voter: ?string,
      *     is_local_voter: bool,
@@ -77,10 +75,6 @@ class PersonnelEligibility
             $general[] = 'Must be 18 years old or above.';
         }
 
-        if (! $resident->isVerified()) {
-            $general[] = 'Must be a verified resident.';
-        }
-
         if (mb_strtolower(trim((string) $nationality)) !== 'filipino') {
             $general[] = 'Must be a Filipino citizen.';
         }
@@ -108,7 +102,6 @@ class PersonnelEligibility
                 $resident->suffix,
             ]))),
             'age' => $age,
-            'is_verified' => $resident->isVerified(),
             'nationality' => $nationality,
             'registered_barangay_voter' => $voterBarangay,
             'is_local_voter' => $isLocalVoter,
@@ -125,7 +118,7 @@ class PersonnelEligibility
     {
         $assessment = $this->assess($resident);
 
-        return self::isSkPosition($positionName) ? $assessment['sk_issues'] : $assessment['general_issues'];
+        return $assessment['general_issues'];
     }
 
     private function registeredBarangay(int $residentId): ?string

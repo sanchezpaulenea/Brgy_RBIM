@@ -45,14 +45,6 @@
                     </select>
                 </div>
                 <div>
-                    <label for="resident-filter-verification" class="rbim-label">Verification</label>
-                    <select id="resident-filter-verification" v-model="filters.verification_status" class="rbim-input rbim-filter py-2">
-                        <option value="">All residents</option>
-                        <option value="Verified">Verified</option>
-                        <option value="For Verification">For Verification</option>
-                    </select>
-                </div>
-                <div>
                     <label for="resident-filter-age-min" class="rbim-label">Minimum Age</label>
                     <input
                         id="resident-filter-age-min"
@@ -107,15 +99,7 @@
                                 class="cursor-pointer hover:bg-slate-50"
                                 @click="openDetail(resident.resident_id)"
                             >
-                                <td class="px-4 py-3 text-left font-medium text-slate-900">
-                                    {{ nameHead(resident) }}<span class="whitespace-nowrap">{{ nameTail(resident) }}<VerifiedBadge
-                                        class="ml-1 align-[-0.2em]"
-                                        :verified="Boolean(resident.is_verified)"
-                                    /></span>
-                                    <div v-if="!resident.is_verified" class="mt-1">
-                                        <VerifiedBadge show-pending />
-                                    </div>
-                                </td>
+                                <td class="px-4 py-3 text-left font-medium text-slate-900">{{ resident.full_name || personDisplayName(resident) }}</td>
                                 <td class="px-3 py-3 text-left text-slate-600">{{ householdLabelFor(resident) }}</td>
                                 <td class="px-3 py-3 text-center text-slate-600">{{ resident.relationship_to_hh || '—' }}</td>
                                 <td class="px-3 py-3 text-center text-slate-600">{{ resident.sex || '—' }}</td>
@@ -172,7 +156,6 @@ import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageTabs from '@/components/PageTabs.vue';
 import { useSectionTabs } from '@/composables/useSectionTabs';
-import VerifiedBadge from '@/components/VerifiedBadge.vue';
 import VoterBadges from '@/components/VoterBadges.vue';
 import { extractErrorMessage } from '@/services/http';
 import * as householdService from '@/services/householdService';
@@ -204,7 +187,6 @@ const filters = reactive({
     search: '',
     resident_type_id: '',
     resident_status_id: '',
-    verification_status: '',
     age_min: '',
     age_max: '',
 });
@@ -221,24 +203,6 @@ const householdById = computed(() => {
 
     return map;
 });
-
-function displayName(resident) {
-    return resident.full_name || personDisplayName(resident) || '';
-}
-
-/** Name without its last word, so the verified check can stay on the same line as that word. */
-function nameHead(resident) {
-    const name = displayName(resident);
-    const cut = name.lastIndexOf(' ');
-
-    return cut === -1 ? '' : name.slice(0, cut + 1);
-}
-
-function nameTail(resident) {
-    const name = displayName(resident);
-
-    return name.slice(name.lastIndexOf(' ') + 1);
-}
 
 function openDetail(residentId) {
     router.push({ name: 'resident-detail', params: { id: residentId } });
@@ -265,7 +229,6 @@ async function loadResidents() {
             search: filters.search.trim() || undefined,
             resident_type_id: toId(filters.resident_type_id) ?? undefined,
             resident_status_id: toId(filters.resident_status_id) ?? undefined,
-            verification_status: filters.verification_status || undefined,
             age_min: filters.age_min === '' ? undefined : Number(filters.age_min),
             age_max: filters.age_max === '' ? undefined : Number(filters.age_max),
             page: page.value,
@@ -290,7 +253,6 @@ const filtersAreActive = computed(() => (
         filters.search.trim()
         || filters.resident_type_id
         || filters.resident_status_id
-        || filters.verification_status
         || filters.age_min !== ''
         || filters.age_max !== '',
     )
@@ -312,7 +274,6 @@ function clearFilters() {
     filters.search = '';
     filters.resident_type_id = '';
     filters.resident_status_id = '';
-    filters.verification_status = '';
     filters.age_min = '';
     filters.age_max = '';
     applyFilters();
@@ -323,7 +284,6 @@ watch(
         filters.search,
         filters.resident_type_id,
         filters.resident_status_id,
-        filters.verification_status,
         filters.age_min,
         filters.age_max,
     ],

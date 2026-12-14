@@ -33,9 +33,7 @@
                             @input="onResidentSearch"
                         >
                         <p class="rbim-hint">
-                            {{ isSkPosition
-                                ? 'SK officials must be 15 to 21 years old, registered SK voters of the barangay, and residents for at least 1 year.'
-                                : 'Personnel must be 18 or older, verified, Filipino, registered voters of the barangay, and residents for at least 1 year.' }}
+                            Personnel must be 18 or older, Filipino, registered voters of the barangay, and residents for at least 1 year.
                         </p>
                         <p v-if="formErrors.resident_id" class="rbim-error">{{ formErrors.resident_id }}</p>
                         <p v-if="searchingResidents" class="text-sm text-slate-500">Searching residents...</p>
@@ -357,16 +355,8 @@ const residentResults = ref([]);
 const searchingResidents = ref(false);
 let residentSearchTimer = null;
 
-/** SK positions use the SK age and voter rules. */
-const isSkPosition = computed(() => {
-    const matched = positions.value.find((position) => Number(position.id) === Number(form.position_id));
-    const name = String(matched?.label ?? form.position_name ?? '').toLowerCase();
-
-    return /\bsk\b/.test(name) || name.includes('sangguniang kabataan');
-});
-
 function candidateIssues(candidate) {
-    return (isSkPosition.value ? candidate.sk_issues : candidate.general_issues) ?? [];
+    return candidate.general_issues ?? [];
 }
 
 function onResidentSearch() {

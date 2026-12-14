@@ -46,16 +46,13 @@ class CertificateRulesTest extends TestCase
         $this->assertSame('Resident status is Moved Out.', $result['reason']);
     }
 
-    public function test_only_verified_residents_can_request_certificates(): void
+    public function test_resident_verification_is_not_required(): void
     {
+        // This deployment has no verification process: an active resident
+        // is eligible whatever the (absent) verification status says.
         $result = CertificateRules::evaluate($this->facts(['is_verified' => false]));
 
-        $this->assertFalse($result['eligible']);
-        $this->assertSame(CertificateRules::NOT_VERIFIED_REASON, $result['reason']);
-
-        // The deceased owner of a Death Certificate cannot be verified anymore.
-        $death = CertificateRules::evaluate($this->facts(['status' => 'Deceased', 'kind' => 'death', 'is_verified' => false]));
-        $this->assertTrue($death['eligible']);
+        $this->assertTrue($result['eligible']);
     }
 
     public function test_death_certificate_only_for_deceased(): void

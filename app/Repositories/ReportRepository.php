@@ -184,9 +184,17 @@ class ReportRepository implements ReportRepositoryInterface
 
             if ($apply === 'pet') {
                 $column = $this->assertIdent((string) $filter['column']);
-                $petConstraints[] = function ($petQuery) use ($column, $ids): void {
-                    $petQuery->whereIn('pet_census.'.$column, $ids);
-                };
+                $petConstraints[] = $column === 'specie_id'
+                    // Species is stored on the breed, not on the pet row.
+                    ? function ($petQuery) use ($ids): void {
+                        $petQuery->whereIn('pet_census.breed_id', fn (QueryBuilder $breeds) => $breeds
+                            ->select('breed.breed_id')
+                            ->from('breed')
+                            ->whereIn('breed.specie_id', $ids));
+                    }
+                    : function ($petQuery) use ($column, $ids): void {
+                        $petQuery->whereIn('pet_census.'.$column, $ids);
+                    };
 
                 return;
             }
@@ -990,8 +998,15 @@ class ReportRepository implements ReportRepositoryInterface
 
         $sub = DB::table('pet_census')
             ->selectRaw('min('.$this->quote($lookupTable).'.'.$this->quote($lookupLabel).')')
-            ->leftJoin($lookupTable, $lookupTable.'.'.$lookupId, '=', 'pet_census.'.$fk)
             ->whereColumn('pet_census.household_id', 'household.household_id');
+
+        if ($fk === 'specie_id') {
+            // Species is stored on the breed, not on the pet row.
+            $sub->leftJoin('breed', 'breed.breed_id', '=', 'pet_census.breed_id')
+                ->leftJoin($lookupTable, $lookupTable.'.'.$lookupId, '=', 'breed.specie_id');
+        } else {
+            $sub->leftJoin($lookupTable, $lookupTable.'.'.$lookupId, '=', 'pet_census.'.$fk);
+        }
 
         foreach ($petConstraints as $apply) {
             $apply($sub);

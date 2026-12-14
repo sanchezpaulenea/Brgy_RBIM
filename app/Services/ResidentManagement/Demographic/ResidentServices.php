@@ -42,7 +42,6 @@ class ResidentServices
         protected MigrationService $migrationService,
         protected CtcService $ctcService,
         protected SkillService $skillService,
-        protected ResidentVerificationService $verificationService,
     ) {}
 
     /**
@@ -178,9 +177,7 @@ class ResidentServices
             ? $data['former_head_relationship_to_hh_id']
             : null;
 
-        $supportingDocumentId = isset($data['new_head_supporting_document_id']) ? (int) $data['new_head_supporting_document_id'] : null;
-
-        unset($data['new_head_resident_id'], $data['former_head_relationship_to_hh_id'], $data['new_head_supporting_document_id']);
+        unset($data['new_head_resident_id'], $data['former_head_relationship_to_hh_id']);
         $data = $this->nullBlankDemographicLookups($data);
 
         $previous = $this->residentAuditSnapshot($resident);
@@ -192,7 +189,6 @@ class ResidentServices
             $previous,
             $newHeadResidentId,
             $formerHeadRelationshipId,
-            $supportingDocumentId,
         ) {
             $previousStatusId = (int) $resident->resident_status_id;
             $requiresHeadReplacement = $this->requiresHouseholdHeadReplacement($resident, $data);
@@ -220,7 +216,6 @@ class ResidentServices
                     $updated,
                     (int) $newHeadResidentId,
                     (int) $formerHeadRelationshipId,
-                    $supportingDocumentId,
                 );
             }
 
@@ -341,12 +336,9 @@ class ResidentServices
             'is_household_head' => (int) ($resident->household?->head_resident_id ?? 0) === (int) $resident->resident_id,
             'applicable_sections' => $applicableSections,
             'profiling_completeness' => $resident->profilingCompleteness($applicableSections),
-            'verification_status' => $resident->getAttribute('verification_status') ?? Resident::VERIFIED,
-            'is_verified' => $resident->isVerified(),
         ];
 
         if ($includeSubRecords) {
-            $payload['verification'] = $this->verificationService->format($resident);
             $payload['education'] = $resident->education
                 ? $this->educationService->formatRecord($resident->education)
                 : null;

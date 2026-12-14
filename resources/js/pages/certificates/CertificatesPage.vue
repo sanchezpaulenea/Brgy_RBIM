@@ -286,10 +286,9 @@
                                         v-model="representativeResidentId"
                                         :resident-id="selectedResident.resident_id"
                                         label="Representative"
-                                        require-verified
                                         input-id="representative-resident"
                                         :min-age="18"
-                                        hint="Only verified members of the requester's household or clan aged 18 or older can be picked. Their registered name is printed."
+                                        hint="Only members of the requester's household or clan aged 18 or older can be picked. Their registered name is printed."
                                         :error="representativeResidentId ? '' : 'Pick the representative from the household or clan members.'"
                                         required
                                         @select="onRepresentativeSelected"
@@ -335,8 +334,7 @@
                                 label="Verifier"
                                 input-id="verifier-resident"
                                 :min-age="18"
-                                require-verified
-                                hint="Household members are listed first, then clan members. The verifier must be 18 or older and a verified resident."
+                                hint="Household members are listed first, then clan members. The verifier must be 18 or older."
                                 :error="verifierResidentId ? '' : 'Pick the verifier from the household or clan members.'"
                                 required
                             />

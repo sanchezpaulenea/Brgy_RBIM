@@ -90,11 +90,6 @@ class UpdateResidentRequest extends FormRequest
                 Rule::exists('relationship_to_hh', 'relationship_to_hh_id'),
                 Rule::notIn([RelationshipToHouseholdHead::HEAD]),
             ],
-            'new_head_supporting_document_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('supporting_document', 'supporting_document_id'),
-            ],
         ];
     }
 

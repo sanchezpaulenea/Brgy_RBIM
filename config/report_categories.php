@@ -39,7 +39,7 @@ use App\Models\ResidentManagement\Health\PlaceOfDelivery;
 use App\Models\ResidentManagement\Health\SourceOfFPMethod;
 use App\Models\ResidentManagement\Migration\ReasonForLeaving;
 use App\Models\ResidentManagement\Migration\ReasonForTransfer;
-use App\Models\ResidentManagement\Skill\SkillsDevelopment;
+use App\Models\ResidentManagement\Skill\SkillsDevelopmentTraining;
 use App\Models\ResidentManagement\Skill\SkillType;
 use App\Models\ResidentManagement\Sociocivic\SoloParentStatus;
 
@@ -1600,23 +1600,17 @@ return [
         $lookup(
             'training',
             'Skills Development Training',
-            'skills_development_training',
+            'skills_development_training_id',
             'subrecord',
-            SkillsDevelopment::class,
-            'skills_development',
-            'skills_development_id',
+            SkillsDevelopmentTraining::class,
+            'skills_development_training',
+            'skills_development_training_id',
             'skills_development_training',
             ['skills_details.skills_development_training'],
-            [
-                'type' => 'child_column',
-                'child_table' => 'skills_development',
-                'child_owner' => 'resident_id',
-                'column' => 'skills_development_training',
-            ],
+            $childSort('skills_development', 'skills_development_training_id', 'skills_development_training', 'skills_development_training_id', 'skills_development_training'),
             [
                 'mode_labels' => $skillModes,
                 'plural' => 'Skills',
-                'distinct_label' => true,
                 'subrecord_table' => 'skills_development',
                 'subrecord_owner' => 'resident_id',
             ],

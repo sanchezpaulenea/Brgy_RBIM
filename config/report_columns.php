@@ -190,7 +190,7 @@ return [
                 [
                     'key' => 'specie',
                     'label' => 'Specie',
-                    'source' => 'specie.specie',
+                    'source' => 'breed.specie.specie',
                 ],
                 [
                     'key' => 'breed',

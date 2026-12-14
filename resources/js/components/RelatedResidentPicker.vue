@@ -113,11 +113,6 @@ const props = defineProps({
         type: [Number, String, null],
         default: null,
     },
-    /** Disables residents whose records are not verified yet. */
-    requireVerified: {
-        type: Boolean,
-        default: false,
-    },
     /** Shown as a hint instead of an error when nobody is listed. */
     emptyMessage: {
         type: String,
@@ -138,12 +133,10 @@ const pickedRow = ref(null);
 let searchTimer = null;
 
 const tooYoung = (row) => props.minAge !== null && (row.age === null || row.age < props.minAge);
-const unverified = (row) => props.requireVerified && row.is_verified === false;
 const decorate = (rows) => rows.map((row) => ({
     ...row,
     tooYoung: tooYoung(row),
-    unverified: unverified(row),
-    disabled: tooYoung(row) || unverified(row),
+    disabled: tooYoung(row),
 }));
 const householdOptions = computed(() => decorate(household.value));
 const clanOptions = computed(() => {
@@ -172,8 +165,6 @@ function optionLabel(option) {
 
     if (option.tooYoung) {
         parts.push(`- must be ${props.minAge}+`);
-    } else if (option.unverified) {
-        parts.push('- not verified');
     }
 
     return parts.join(' ');

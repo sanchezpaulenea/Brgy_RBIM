@@ -2,9 +2,7 @@
 
 namespace App\Http\Requests\ResidentManagement\Demographics;
 
-use App\Models\HouseholdManagement\Household;
 use App\Models\ResidentManagement\Demographic\RelationshipToHouseholdHead;
-use App\Services\ResidentManagement\Demographic\ResidentVerificationService;
 use App\Rules\ValidPersonnelName;
 use App\Support\HouseholdAgeOrder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,9 +27,6 @@ class StoreResidentRequest extends FormRequest
             'nationality_id' => $this->blankLookupId($this->input('nationality_id')),
             'religion_id' => $this->blankLookupId($this->input('religion_id')),
             'ethnicity_id' => $this->blankLookupId($this->input('ethnicity_id')),
-            'id_type' => $this->squishText($this->input('id_type')),
-            'id_number' => $this->squishText($this->input('id_number')),
-            'verifier_resident_id' => $this->blankLookupId($this->input('verifier_resident_id')),
         ]);
     }
 
@@ -69,9 +64,6 @@ class StoreResidentRequest extends FormRequest
             ],
             'household_id' => ['required', 'integer', Rule::exists('household', 'household_id')],
             'confirm_duplicate' => ['sometimes', 'boolean'],
-            'id_type' => ['required', 'string', 'max:45'],
-            'id_number' => ['required', 'string', 'max:45'],
-            'verifier_resident_id' => ['nullable', 'integer'],
         ];
     }
 
@@ -99,10 +91,6 @@ class StoreResidentRequest extends FormRequest
             'resident_status_id.exists' => 'The selected resident status does not exist.',
             'household_id.required' => 'Household is required.',
             'household_id.exists' => 'The selected household does not exist.',
-            'id_type.required' => 'Type of ID presented is required.',
-            'id_number.required' => 'ID number is required.',
-            'id_type.max' => 'Type of ID must not exceed 45 characters.',
-            'id_number.max' => 'ID number must not exceed 45 characters.',
         ];
     }
 
@@ -127,54 +115,12 @@ class StoreResidentRequest extends FormRequest
                     $validator->errors()->add('date_of_birth', $error);
                 }
             },
-            function (Validator $validator): void {
-                if ($validator->errors()->isNotEmpty()) {
-                    return;
-                }
-
-                $household = Household::query()->find((int) $this->input('household_id'));
-
-                if (! $household instanceof Household) {
-                    return;
-                }
-
-                $verification = app(ResidentVerificationService::class);
-                $verifierId = $this->input('verifier_resident_id');
-
-                if ($verifierId === null) {
-                    if ($verification->hasEligibleVerifier($household)) {
-                        $validator->errors()->add(
-                            'verifier_resident_id',
-                            'Select the household member who verifies this resident, or a clan member if nobody in the household is available.',
-                        );
-                    }
-
-                    return;
-                }
-
-                $error = $verification->verifierError($household, $verifierId);
-
-                if ($error !== null) {
-                    $validator->errors()->add('verifier_resident_id', $error);
-                }
-            },
         ];
     }
 
     private function blankLookupId(mixed $value): mixed
     {
         return $value === '' || $value === null ? null : $value;
-    }
-
-    private function squishText(mixed $value): mixed
-    {
-        if (! is_string($value)) {
-            return $value;
-        }
-
-        $formatted = Str::of($value)->squish()->toString();
-
-        return $formatted === '' ? null : $formatted;
     }
 
     private function titleCaseName(mixed $value): mixed

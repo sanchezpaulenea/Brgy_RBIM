@@ -63,7 +63,7 @@ class StoreHouseholdRequest extends FormRequest
         return [
             'clan_id' => ['nullable', 'integer', Rule::exists('clan', 'clan_id')],
             'street_id' => ['required', 'integer', Rule::exists('street', 'street_id')],
-            'house_number' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'house_number' => ['nullable', 'string', 'max:45', 'regex:/^[A-Za-z0-9][A-Za-z0-9 ,.\/&-]*$/'],
             'number_of_house_story' => ['required', 'integer', 'min:1', 'max:50'],
             'has_basement' => ['required', 'boolean'],
             'number_of_basement_level' => [
@@ -117,9 +117,8 @@ class StoreHouseholdRequest extends FormRequest
             'clan_id.exists' => 'The selected clan does not exist.',
             'street_id.required' => 'Street is required.',
             'street_id.exists' => 'The selected street does not exist.',
-            'house_number.integer' => 'House number must contain numbers only.',
-            'house_number.min' => 'House number must contain numbers only.',
-            'house_number.max' => 'House number is too large.',
+            'house_number.regex' => 'House number can use letters, numbers, spaces, and , / & . - only.',
+            'house_number.max' => 'House number must be 45 characters or fewer.',
             'number_of_house_story.required' => 'Number of house stories is required.',
             'number_of_house_story.min' => 'Number of house stories must be at least 1.',
             'has_basement.required' => 'Please indicate whether the house has a basement.',

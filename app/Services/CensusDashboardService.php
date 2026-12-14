@@ -24,7 +24,6 @@ class CensusDashboardService
 
     public function __construct(
         protected AuditLogRepositoryInterface $auditLogRepository,
-        protected ResidentFlagService $flagService,
         protected TransientPromotionService $transientPromotion,
     ) {}
 
@@ -48,7 +47,6 @@ class CensusDashboardService
         return [
             'tiles' => $tiles,
             'today' => $this->todayNotices(),
-            'flags' => $this->flagSummary(),
             'preferences' => [
                 'hidden_sections' => $this->hiddenSections($user),
             ],
@@ -86,24 +84,9 @@ class CensusDashboardService
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    private function flagSummary(): array
-    {
-        try {
-            return $this->flagService->summary();
-        } catch (QueryException $exception) {
-            report($exception);
-
-            return [];
-        }
-    }
-
-    /**
-     * Day-of notices for active residents: birthdays today and migrants whose
-     * intended stay ends this month. The intended stay is recorded with month
-     * precision, so the return notice runs for the whole month. A February 29
-     * birthday is shown on February 28 in common years.
+     * Day-of notices for active residents: birthdays today, migrants whose
+     * intended stay ends today, and transients promoted to migrant today.
+     * A February 29 birthday is shown on February 28 in common years.
      *
      * @return array{date: string, birthdays: list<array{resident_id: int, name: string, age: ?int}>, migrants_returning: list<array{resident_id: int, name: string}>}
      */
@@ -152,8 +135,7 @@ class CensusDashboardService
             ->where('resident.resident_status_id', ResidentStatus::ACTIVE)
             ->where('migration.resident_type_id', ResidentType::MIGRANT)
             ->where('migration.will_return_to_previous_residence', 1)
-            ->whereYear('migration.duration_of_stay', (int) $today->year)
-            ->whereMonth('migration.duration_of_stay', $month)
+            ->whereDate('migration.duration_of_stay', $today->toDateString())
             ->orderBy('resident.last_name')
             ->orderBy('resident.first_name')
             ->get(['resident.resident_id', 'resident.last_name', 'resident.first_name', 'resident.middle_name'])
@@ -379,12 +361,12 @@ class CensusDashboardService
     private const REGISTRATION_LABELS = [
         'local' => 'Registered in {barangay}',
         'other' => 'Registered in another barangay',
-        'none' => 'Unregistered',
+        'none' => 'Unregistered (eligible to vote)',
     ];
 
     private function registrationLabel(string $value): string
     {
-        $label = self::REGISTRATION_LABELS[$value] ?? 'Unregistered';
+        $label = self::REGISTRATION_LABELS[$value] ?? self::REGISTRATION_LABELS['none'];
 
         return str_replace('{barangay}', $this->barangayName(), $label);
     }

@@ -144,10 +144,9 @@ export const CHART_SECTIONS = [
             {
                 key: 'education',
                 title: 'Education',
-                subtitle: 'Highest education level, school, and school level',
+                subtitle: 'Highest education level and school level',
                 panels: [
                     { key: 'education', title: 'Highest Level of Education' },
-                    { key: 'education_school', title: 'School/University' },
                     { key: 'education_school_level', title: 'School Level' },
                 ],
             },
@@ -365,7 +364,6 @@ export const CHART_REPORTS = {
     resident_status: { category: 'resident_status', filter: 'resident_status' },
     education: { category: 'education', filter: 'highest_level' },
     education_enrollment: { category: 'education', filter: 'enrollment' },
-    education_school: { category: 'education', filter: null },
     education_school_level: { category: 'education', filter: 'school_level' },
     economic: { category: 'economic', filter: 'monthly_income' },
     economic_source: { category: 'economic', filter: 'source' },

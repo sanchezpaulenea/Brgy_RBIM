@@ -350,7 +350,6 @@ class CertificateService
             'has_migration' => $migration instanceof Migration,
             'is_transient' => $migration instanceof Migration && $this->isTransient($migration),
             'has_economic' => $economic !== null,
-            'is_verified' => $resident->isVerified(),
             'source_of_income' => $economic?->sourceOfIncome?->source_of_income,
             'work_status' => $economic?->statusOfWorkBusiness?->status_of_work_business,
             'monthly_income' => $economic?->monthly_income,
@@ -939,7 +938,6 @@ class CertificateService
             'name' => $this->titleCase($this->personName($resident)),
             'list_name' => $this->residentListName($resident),
             'age' => $resident->age(),
-            'is_verified' => $resident->isVerified(),
             'relationship_to_hh' => $resident->relationshipToHouseholdHead?->relationship_to_hh,
             'pronouns' => $this->pronounsFor($resident),
             'scope' => $scope,
@@ -1057,12 +1055,6 @@ class CertificateService
                 ]);
             }
 
-            if ($strict && $mapped instanceof Resident && ! $mapped->isVerified()) {
-                throw ValidationException::withMessages([
-                    'representative_resident_id' => 'The representative must be a verified resident.',
-                ]);
-            }
-
             if ($mapped instanceof Resident) {
                 $representativeId = (int) $mapped->resident_id;
                 $representativeName = $this->titleCase($this->personName($mapped));
@@ -1093,12 +1085,6 @@ class CertificateService
             if ($strict && $verifierResident instanceof Resident && ($verifierResident->age() ?? 0) < CertificateRules::ADULT_AGE) {
                 throw ValidationException::withMessages([
                     'verifier_resident_id' => 'The verifier must be 18 years old or above.',
-                ]);
-            }
-
-            if ($strict && $verifierResident instanceof Resident && ! $verifierResident->isVerified()) {
-                throw ValidationException::withMessages([
-                    'verifier_resident_id' => 'The verifier must be a verified resident.',
                 ]);
             }
 

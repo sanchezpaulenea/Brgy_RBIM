@@ -162,7 +162,6 @@ class DashboardService
                 'resident_status' => $this->chart(self::RESIDENTS, $repo->residentsByLookup('resident_status_id', 'resident_status', 'resident_status_id', 'resident_status')),
                 'education' => $this->chart(self::RESIDENTS, $repo->residentsByChildLookup('education', 'highest_lvl_of_educ_id', 'highest_lvl_of_educ', 'highest_lvl_of_educ_id', 'lvl_of_educ'), self::NOT_ANSWERED),
                 'education_enrollment' => $this->chart(self::RESIDENTS, $repo->residentsByChildLookup('education', 'current_enrollement_status_id', 'current_enrollment_status', 'current_enrollment_status_id', 'current_enrollement_status'), self::NOT_ANSWERED),
-                'education_school' => $this->chart(self::RESIDENTS, $repo->residentsByChildLookup('education', 'school_id', 'school', 'school_id', 'school_name'), self::NOT_ANSWERED),
                 'education_school_level' => $this->chart(self::RESIDENTS, $repo->residentsByChildLookup('education', 'school_lvl_id', 'school_lvl', 'school_lvl_id', 'school_lvl'), self::NOT_ANSWERED),
                 'economic' => $this->chart(self::RESIDENTS, $repo->residentsByChildNumberBuckets('economic', 'monthly_income', self::INCOME_BUCKETS), self::NOT_ANSWERED),
                 'economic_source' => $this->chart(self::RESIDENTS, $repo->residentsByChildLookup('economic', 'source_of_income_id', 'source_of_income', 'source_of_income_id', 'source_of_income'), self::NOT_ANSWERED),
