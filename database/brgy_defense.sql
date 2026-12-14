@@ -1,11 +1,11 @@
 -- phpMyAdmin SQL Dump
--- version 5.2.3
+-- version 5.2.1
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Generation Time: Nov 11, 2026 at 06:19 AM
--- Server version: 8.0.46
--- PHP Version: 8.4.15
+-- Generation Time: Nov 11, 2026 at 05:14 AM
+-- Server version: 9.1.0
+-- PHP Version: 8.4.0
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -18,7 +18,7 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `brgy_rbim`
+-- Database: `brgy_defense`
 --
 
 -- --------------------------------------------------------
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   PRIMARY KEY (`audit_id`),
   KEY `action` (`action_id`),
   KEY `audit_user` (`user_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=82 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=81 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Dumping data for table `audit_log`
@@ -144,8 +144,7 @@ INSERT INTO `audit_log` (`audit_id`, `user_id`, `action_id`, `record_id`, `descr
 (77, 1, 1, 9, 'Create personnel position', NULL, 'President Of Solo Parent', '2026-10-28 21:24:53', 'position_name', 'personnel_position'),
 (78, 1, 1, 8, 'Create barangay personnel', NULL, 'Compas, Marlyn C.', '2026-10-28 21:24:55', 'record', 'barangay_personnel'),
 (79, 1, 2, 1, 'Updated user role status', '1', '0', '2026-10-28 21:41:18', 'status', 'user role'),
-(80, 1, 2, 4, 'Updated user role status', '0', '1', '2026-10-28 21:41:24', 'status', 'user role'),
-(81, 1, 2, 35, 'Session ended because the account was signed in on another device.', NULL, 'concurrent_login', '2026-11-11 13:26:59', 'session', 'user_log');
+(80, 1, 2, 4, 'Updated user role status', '0', '1', '2026-10-28 21:41:24', 'status', 'user role');
 
 -- --------------------------------------------------------
 
@@ -27006,7 +27005,7 @@ INSERT INTO `province` (`province_id`, `country_id`, `province_name`) VALUES
 DROP TABLE IF EXISTS `reason_for_leaving`;
 CREATE TABLE IF NOT EXISTS `reason_for_leaving` (
   `reason_for_leaving_id` int NOT NULL AUTO_INCREMENT,
-  `reason_for_leaving` varchar(100) NOT NULL,
+  `reason_for_leaving` varchar(45) NOT NULL,
   PRIMARY KEY (`reason_for_leaving_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -27018,7 +27017,7 @@ INSERT INTO `reason_for_leaving` (`reason_for_leaving_id`, `reason_for_leaving`)
 (1, 'Lack of employment'),
 (2, 'Perception of better income in other place'),
 (3, 'Schooling'),
-(4, 'Presence of relatives and friends in other places'),
+(4, 'Presence of relatives and friends in other pl'),
 (5, 'Employment/Job Relocation'),
 (6, 'Disaster-related Relocation'),
 (7, 'Retirement'),
@@ -27041,7 +27040,7 @@ INSERT INTO `reason_for_leaving` (`reason_for_leaving_id`, `reason_for_leaving`)
 DROP TABLE IF EXISTS `reason_for_transfer`;
 CREATE TABLE IF NOT EXISTS `reason_for_transfer` (
   `reason_for_transfer_id` int NOT NULL AUTO_INCREMENT,
-  `reason_for_transfer` varchar(100) NOT NULL,
+  `reason_for_transfer` varchar(45) NOT NULL,
   PRIMARY KEY (`reason_for_transfer_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -27053,7 +27052,7 @@ INSERT INTO `reason_for_transfer` (`reason_for_transfer_id`, `reason_for_transfe
 (1, 'Availability of jobs'),
 (2, 'Higher wage'),
 (3, 'Presence of schools or universities'),
-(4, 'Presence of relatives and friends in other places'),
+(4, 'Presence of relatives and friends in other pl'),
 (5, 'Housing'),
 (6, 'Not Applicable');
 
@@ -53447,7 +53446,7 @@ CREATE TABLE IF NOT EXISTS `user_log` (
   PRIMARY KEY (`user_log_id`),
   KEY `user_log` (`user_id`),
   KEY `login_status` (`login_status_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=39 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=36 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Dumping data for table `user_log`
@@ -53484,10 +53483,7 @@ INSERT INTO `user_log` (`user_log_id`, `user_id`, `login_status_id`, `login_time
 (32, 2, 1, '2026-10-28 03:13:41', '2026-10-28 03:40:28', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
 (33, 1, 1, '2026-10-28 03:40:42', '2026-10-28 03:47:35', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
 (34, 1, 1, '2026-10-28 03:47:44', '2026-10-28 04:33:12', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
-(35, 1, 1, '2026-10-28 21:15:38', '2026-11-11 13:26:59', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
-(36, 1, 1, '2026-11-11 13:26:58', '2026-11-11 13:35:50', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
-(37, 1, 2, '2026-11-11 14:17:42', '2026-11-11 14:17:42', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App'),
-(38, 1, 1, '2026-11-11 14:17:45', '2026-11-11 14:17:45', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App');
+(35, 1, 1, '2026-10-28 21:15:38', '2026-10-28 21:15:38', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App');
 
 -- --------------------------------------------------------
 
@@ -53686,12 +53682,6 @@ ALTER TABLE `certificate_solo_parent`
 --
 ALTER TABLE `certificate_solo_parent_child`
   ADD CONSTRAINT `records_solo_parent_child` FOREIGN KEY (`certificate_solo_parent_id`) REFERENCES `certificate_solo_parent` (`certificate_solo_parent_id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
-
---
--- Constraints for table `community_tax_cert`
---
-ALTER TABLE `community_tax_cert`
-  ADD CONSTRAINT `holds_ctc` FOREIGN KEY (`resident_id`) REFERENCES `resident` (`resident_id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 --
 -- Constraints for table `death_certificate`
